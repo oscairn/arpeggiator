@@ -34,6 +34,12 @@ add_dependencies(plugin_tests oscairn_arpeggiator)
 add_test(NAME plugin COMMAND plugin_tests $<TARGET_FILE:oscairn_arpeggiator>)
 add_test(NAME saved_states COMMAND plugin_tests $<TARGET_FILE:oscairn_arpeggiator> ${CMAKE_SOURCE_DIR}/tests/states)
 
+# docs/parameters.md agrees with the built plugin's parameter list (owner rule 2026-12-05).
+add_executable(docs_tests tests/test_docs.cpp)
+target_link_libraries(docs_tests PRIVATE arp_engine clap_headers ${CMAKE_DL_LIBS})
+add_dependencies(docs_tests oscairn_arpeggiator)
+add_test(NAME docs COMMAND docs_tests $<TARGET_FILE:oscairn_arpeggiator> ${CMAKE_SOURCE_DIR}/docs)
+
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     add_test(NAME midi_import COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/test_midi_to_phrase.py)
