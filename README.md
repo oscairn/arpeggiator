@@ -12,6 +12,9 @@ installation) play the same. This repository contains no instrument data
 or phrases; it reads the open [phrase format](doc/phrase-format.md), which is also meant for writing
 your own.
 
+Every parameter is documented in [docs/parameters.md](docs/parameters.md) and the hidden settings in
+[docs/models.md](docs/models.md); `tests/test_docs.cpp` fails if the docs and the code disagree.
+
 This project is independent and is not affiliated with or endorsed by any instrument manufacturer.
 It contains and distributes no manufacturer samples, presets, firmware or code. Product names, where
 they appear at all, belong to their owners.
