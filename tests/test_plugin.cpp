@@ -85,9 +85,9 @@ struct InEvents {
     template <class T> void add(const T& e) { events.emplace_back(reinterpret_cast<const uint8_t*>(&e), reinterpret_cast<const uint8_t*>(&e) + sizeof e); }
 };
 struct OutEvents {
-    struct Note { int type; long frame; int key; int channel; int id; double velocity; };
+    struct Note { int type; int64_t frame; int key; int channel; int id; double velocity; };
     std::vector<Note> notes;
-    long base = 0;
+    int64_t base = 0;
     // Every event's time is checked against the block and the one before it; `limit` events are taken per block (-1: all).
     uint32_t frames = UINT32_MAX, last = 0;
     int limit = -1, taken = 0, bad = 0, all = 0, midis = 0;
