@@ -214,7 +214,7 @@ const SavedState kSavedStates[] = {
     {"swing-octave", {{11, 30}, {14, 1}}},  // Swing 30, Octave Range 1
     {"hold-direct", {{2, 2}, {3, 2}, {5, 1}}},  // Hold On, Key Mode Direct, Trigger Toggle
 };
-const char* const kSavedVersions[] = {"0.1.3", "0.1.4", "0.1.8"};
+const char* const kSavedVersions[] = {"0.1.3", "0.1.4", "0.1.8", "0.1.9"};
 
 void savedStates(const clap_plugin_factory_t* factory, const std::string& dir) {
     for (const char* version : kSavedVersions) {
@@ -228,7 +228,7 @@ void savedStates(const clap_plugin_factory_t* factory, const std::string& dir) {
             OutEvents out;
             in.run(out, {}, 480, 480);
             CHECK(in.status != CLAP_PROCESS_ERROR);
-            CHECK(in.params->count(in.p) == 48);
+            CHECK(in.params->count(in.p) == 49);
             for (uint32_t i = 0; i < in.params->count(in.p); ++i) {
                 clap_param_info_t info{};
                 CHECK(in.params->get_info(in.p, i, &info));
@@ -267,7 +267,7 @@ int main(int argc, char** argv) {
         CHECK(audio && audio->count(in.p, true) == 0 && audio->count(in.p, false) == 0);
         CHECK(notes && notes->count(in.p, true) == 1 && notes->count(in.p, false) == 1);
         const uint32_t n = in.params->count(in.p);
-        CHECK(n == 48);
+        CHECK(n == 49);
         std::vector<clap_id> ids;
         for (uint32_t i = 0; i < n; ++i) {
             clap_param_info_t info;
@@ -560,6 +560,30 @@ int main(int argc, char** argv) {
         OutEvents out;
         in.run(out, {at(0, param(45, 1)), at(100, note(CLAP_EVENT_NOTE_ON, 0, 60, 0.8, 1)), at(200, note(CLAP_EVENT_NOTE_OFF, 0, 60, 0, 1))}, 2000, 256);
         CHECK(in.status == CLAP_PROCESS_CONTINUE);
+    }
+
+    {  // Performance Arp Switch (49) off stops the arpeggio exactly as Switch (1) off does
+        std::vector<int> keys[2];
+        std::vector<long> frames[2];
+        const clap_id ids[2] = {1, 49};
+        for (int k = 0; k < 2; ++k) {
+            Instance in(factory);
+            CHECK(load(in, stateWith(kUp)));
+            in.p->on_main_thread(in.p);
+            OutEvents out;
+            in.run(out, {at(0, param(ids[k], 0)), at(100, note(CLAP_EVENT_NOTE_ON, 0, 60, 0.8, 1)),
+                         at(9000, note(CLAP_EVENT_NOTE_OFF, 0, 60, 0, 1))}, 24000, 256);
+            keys[k] = ons(out);
+            for (auto& x : out.notes) frames[k].push_back(x.frame);
+            CHECK(keys[k] == std::vector<int>({60}));  // passed through once, not arpeggiated
+        }
+        CHECK(frames[0] == frames[1]);
+        Instance on(factory);
+        CHECK(load(on, stateWith(kUp)));
+        on.p->on_main_thread(on.p);
+        OutEvents out;
+        on.run(out, {at(100, note(CLAP_EVENT_NOTE_ON, 0, 60, 0.8, 1)), at(9000, note(CLAP_EVENT_NOTE_OFF, 0, 60, 0, 1))}, 24000, 256);
+        CHECK(ons(out).size() > 1);  // on by default: the phrase plays
     }
 
     {  // a parameter event inside a block takes effect at its frame, not at the block's start

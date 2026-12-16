@@ -24,7 +24,7 @@ published manual's arpeggio pages. The plugin column is the CLAP parameter (sect
 | Reference parameter | Range | Plugin | Notes |
 | --- | --- | --- | --- |
 | Part Arp Switch | Off, On | Switch | |
-| Arpeggio Master Switch (Common, Scene) | Off, On | — | Performance level: folded into each Part's Switch by the converter until Performance controls are used (decision 8) |
+| Arpeggio Master Switch (Common, Scene) | Off, On | Performance Arp Switch | Performance level: one Performance control targets this parameter on every part's arpeggiator (decision 11) |
 | Arp Hold | Sync-Off, Off, On | Hold | Sync-Off: runs silently while released, resumes in place |
 | Arp Key Mode | Sort, Thru, Direct, Sort+Drct, Thru+Drct | Key Mode | |
 | Arp Velocity Mode | Original, Thru | Velocity Mode | |
@@ -244,8 +244,7 @@ Each converted Part gets one arpeggiator instance at the front of its chain (RFC
 saved part chain, "an arpeggiator in front of the synth"), with the node role `arpeggiator` (RFC 0032,
 RFC 0016's node roles) so a device profile's arp controls can find it. The role belongs to the node in
 the Performance, set by the converter (RFC 0032; not yet written as of converter commit 373f088) or
-the user; the plugin cannot declare it. Performance-level settings (master switch,
-arp select, common offsets, Arpeggio Group) become Performance controls that target each part's
+the user; the plugin cannot declare it. Performance-level settings (arp select, common offsets, Arpeggio Group) become Performance controls that target each part's
 parameters (RFC 0011 / RFC 0002), or are folded into the part parameters by the converter when they
 are static. Parameters (stable IDs):
 
@@ -253,7 +252,7 @@ Switch, Hold, Key Mode, Velocity Mode, Trigger, Loop, Play Only, Unit Multiply, 
 Quantize Strength, Swing, Velocity Rate, Gate Rate, Octave Range, Output Octave, Note Low, Note High,
 Velocity Low, Velocity High, Change Timing, Accent Threshold, Accent Quantize, Random SFX, SFX
 Velocity Offset, SFX Key Velocity, Fixed SD/BD, Sync Quantize, Slot, Slot 1–8 Velocity Offset,
-Slot 1–8 Gate Offset, Record, Record Bars, Record Convert, Chord Source. Phrase slots live in the state.
+Slot 1–8 Gate Offset, Record, Record Bars, Record Convert, Chord Source, Performance Arp Switch. Phrase slots live in the state.
 
 No pitch limit applies beyond the documented parameter ranges: walkers span their octaves plus
 the full Octave Range, and only the MIDI key range (0–127, folded by octaves) bounds the result.
@@ -568,3 +567,7 @@ Reading the failures (other than the known differences above):
    **Accepted** (2026-11-02).
 10. `oscairn.harmony`: the held chord stays the arpeggiator's own by default; an option, off by
     default, follows the host's chord instead (Chord Source, section 4.4). **Decided** (2026-11-02).
+11. Superseded decision 8: the Performance-level arpeggio switch is the plugin parameter Performance Arp Switch
+    (default On). With it Off the arpeggio stops exactly as with Switch Off; both must be On for it to run. The
+    host links one Performance control to the parameter on every part's arpeggiator through the control tree, and
+    the converter no longer folds the master switch into each part's Switch. **Decided** (owner, 2026-12).

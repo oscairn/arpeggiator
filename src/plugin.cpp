@@ -43,7 +43,7 @@ enum : clap_id {
     pSwitch = 1, pHold, pKeyMode, pVelMode, pTrigger, pLoop, pPlayOnly, pUnit, pQuantize, pStrength, pSwing,
     pVelRate, pGateRate, pOctRange, pOutOct, pNoteLow, pNoteHigh, pVelLow, pVelHigh, pChange, pAccent, pAccentQ,
     pSfx, pSfxVel, pSfxKey, pSdBd, pSync, pSlot, pSlotVel1, pSlotGate1 = pSlotVel1 + 8, pRecord = pSlotGate1 + 8,
-    pRecordBars, pRecordConvert, pChordSource, pEnd
+    pRecordBars, pRecordConvert, pChordSource, pPerfSwitch, pEnd
 };
 
 const ParamInfo kBase[] = {
@@ -83,13 +83,19 @@ const ParamInfo kRecordParams[] = {
     {pRecordConvert, "Record Convert", "Record", 0, 2, 2, kConvert},
 };
 // Where the phrase's chord comes from: the keys the arpeggiator holds, or the part's chord (oscairn.harmony).
-const ParamInfo kChordSourceParam = {pChordSource, "Chord Source", "Arpeggio", 0, 1, 0, kChordSource};
-constexpr int kParamCount = kBaseCount + 16 + 3 + 1;
+// Parameters added after the first release of the ids above; new ones go at the end of this list.
+const ParamInfo kTailParams[] = {
+    {pChordSource, "Chord Source", "Arpeggio", 0, 1, 0, kChordSource},
+    // The Performance-level arpeggio switch: one host control can drive it on every part's arpeggiator.
+    {pPerfSwitch, "Performance Arp Switch", "Arpeggio", 0, 1, 1, kOffOn},
+};
+constexpr int kTailCount = int(sizeof kTailParams / sizeof kTailParams[0]);
+constexpr int kParamCount = kBaseCount + 16 + 3 + kTailCount;
 
 bool paramInfo(int index, ParamInfo& p, char* name, size_t nameSize) {
     if (index < 0 || index >= kParamCount) return false;
     if (index < kBaseCount) { p = kBase[index]; std::snprintf(name, nameSize, "%s", p.name); return true; }
-    if (index == kParamCount - 1) { p = kChordSourceParam; std::snprintf(name, nameSize, "%s", p.name); return true; }
+    if (index >= kParamCount - kTailCount) { p = kTailParams[index - (kParamCount - kTailCount)]; std::snprintf(name, nameSize, "%s", p.name); return true; }
     if (index >= kBaseCount + 16) { p = kRecordParams[index - kBaseCount - 16]; std::snprintf(name, nameSize, "%s", p.name); return true; }
     const int k = index - kBaseCount, slot = k % 8;
     const bool gate = k >= 8;
@@ -221,7 +227,7 @@ struct Plugin {
 
     arp::Settings settings() const {
         arp::Settings s;
-        s.on = ival(pSwitch) != 0 && recordState.load(std::memory_order_relaxed) != 1;
+        s.on = ival(pSwitch) != 0 && ival(pPerfSwitch) != 0 && recordState.load(std::memory_order_relaxed) != 1;
         s.hold = arp::HoldMode(std::clamp(ival(pHold), 0, 2));
         s.keyMode = arp::KeyMode(std::clamp(ival(pKeyMode), 0, 4));
         s.velocityMode = arp::VelocityMode(ival(pVelMode) != 0);

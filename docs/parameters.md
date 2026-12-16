@@ -1,6 +1,6 @@
 # Parameters
 
-The arpeggiator (`org.oscairn.arpeggiator`) has 48 CLAP parameters. This file lists every one. The table is checked against the code by `tests/test_docs.cpp`: the ids, names, minimums, maximums, defaults, stepped flags and module strings must match the parameter list the built plugin reports through the CLAP `params` extension (`src/plugin.cpp`, `kBase`, `kRecordParams`, `kChordSourceParam` and the slot offsets in `paramInfo`). The "Unit / value labels" and "What it does" columns are not checked by a test.
+The arpeggiator (`org.oscairn.arpeggiator`) has 49 CLAP parameters. This file lists every one. The table is checked against the code by `tests/test_docs.cpp`: the ids, names, minimums, maximums, defaults, stepped flags and module strings must match the parameter list the built plugin reports through the CLAP `params` extension (`src/plugin.cpp`, `kBase`, `kRecordParams`, `kTailParams` and the slot offsets in `paramInfo`). The "Unit / value labels" and "What it does" columns are not checked by a test.
 
 A parameter's id is its index plus one and never moves: host automation and saved states point at it. New parameters go at the end.
 
@@ -66,3 +66,4 @@ A parameter's id is its index plus one and never moves: host automation and save
 | 46 | Record Bars | Record | 1 | 8 | 1 | yes | bars, 1 to 8 | No | How many bars Record captures (`recorder.arm(Record Bars * 1920)`, `Plugin::process`). |
 | 47 | Record Convert | Record | 0 | 2 | 2 | yes | 0 `Fixed`, 1 `Relative`, 2 `Chord` | No | How the recording is written: `Fixed` absolute keys, `Relative` keys relative to the first, `Chord` chord-relative (`RecordMode`, `arp::recordedPhrase`, `Plugin::mainThread`). |
 | 48 | Chord Source | Arpeggio | 0 | 1 | 0 | yes | 0 `Own keys`, 1 `Harmony` | No | Which keys the phrase plays on: the arpeggiator's own held keys, or the part's chord as the host reports it (`oscairn.harmony`); the own keys still start, hold and stop it (`Settings::harmonyChord`, `Player::chordKeys`). |
+| 49 | Performance Arp Switch | Arpeggio | 0 | 1 | 1 | yes | 0 `Off`, 1 `On` | No | The Performance-level arpeggio switch, for one host control to drive on every part's arpeggiator: with `Off` the arpeggio stops exactly as with Switch `Off` (played keys pass through, the phrase does not run). Both must be `On` for the arpeggio to run (`Settings::on`, `Plugin::settings`). |
