@@ -27,7 +27,8 @@ case $os in MINGW*|MSYS*|CYGWIN*) os=Windows ;; esac
 mkdir -p "$out"
 build=$out/build-$platform
 rm -rf "$build"
-cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release \
+  ${CMAKE_CXX_COMPILER_LAUNCHER:+"-DCMAKE_CXX_COMPILER_LAUNCHER=$CMAKE_CXX_COMPILER_LAUNCHER"}
 cmake --build "$build" --config Release --parallel
 if [ -f "$build/Release/$CLAP_TARGET.clap" ]; then
   clap=$build/Release/$CLAP_TARGET.clap
