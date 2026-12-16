@@ -493,6 +493,40 @@ TEST(style_tracks_move_source_chords_to_the_held_chord) {
     CHECK(k == v({62, 65, 69, 72}));
 }
 
+TEST(root_transposed_style_notes_follow_the_measured_tables) {
+    // Measured (reference phrases, source chord C major 7, held chords on C): table 1 moves E to E flat and B to C on C minor, and
+    // B to B flat on C minor 7 and C 7.
+    auto written = [&](int table) {
+        return phrase(("track\n  select style\n  style 0 2\n  rule low 0 " + std::to_string(table) + " 0 6 0 127 1\n  rule mid 0 " + std::to_string(table) +
+                       " 0 6 0 127 1\n  rule high 0 " + std::to_string(table) + " 0 6 0 127 1\n  note 0 k64 v80 g10\n  note 100 k71 v80 g10\nend\n").c_str(),
+                      "length 480");
+    };
+    auto played = [&](int table, std::vector<Key> keys) { return onKeys(render(*written(table), {}, keys, 200)); };
+    const std::vector<Key> minor = {on(0, 60), on(0, 63), on(0, 67)}, minor7 = {on(0, 60), on(0, 63), on(0, 67), on(0, 70)},
+                           dominant7 = {on(0, 60), on(0, 64), on(0, 67), on(0, 70)};
+    CHECK(played(1, minor) == v({63, 72}));
+    CHECK(played(1, minor7) == v({63, 70}));
+    CHECK(played(1, dominant7) == v({64, 70}));
+}
+
+TEST(root_fixed_style_notes_follow_the_measured_tables) {
+    // Measured (reference phrases, source chord C major 7): root fixed with table 0 leaves a note as written whatever chord is held;
+    // with table 2 a note by itself moves to the chord's tone nearby (E to E flat on C minor, B to C on C major, B to B flat on C 7).
+    auto written = [&](int table) {
+        return phrase(("track\n  select style\n  style 0 2\n  rule low 1 " + std::to_string(table) + " 0 7 0 127 1\n  rule mid 1 " + std::to_string(table) +
+                       " 0 7 0 127 1\n  rule high 1 " + std::to_string(table) + " 0 7 0 127 1\n  note 0 k64 v80 g10\n  note 100 k71 v80 g10\nend\n").c_str(),
+                      "length 480");
+    };
+    auto played = [&](int table, std::vector<Key> keys) { return onKeys(render(*written(table), {}, keys, 200)); };
+    const std::vector<Key> minor = {on(0, 60), on(0, 63), on(0, 67)}, major = {on(0, 60), on(0, 64), on(0, 67)},
+                           dominant7 = {on(0, 60), on(0, 64), on(0, 67), on(0, 70)};
+    CHECK(played(0, minor) == v({64, 71}));
+    CHECK(played(0, dominant7) == v({64, 71}));
+    CHECK(played(2, minor) == v({63, 72}));
+    CHECK(played(2, major) == v({64, 72}));
+    CHECK(played(2, dominant7) == v({64, 70}));
+}
+
 // Enough events that a sort which buffers (std::stable_sort does above a small size) would allocate.
 static std::string manyControllers() {
     std::string t = "track\n";

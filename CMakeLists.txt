@@ -9,7 +9,7 @@ add_library(clap_headers INTERFACE)
 target_include_directories(clap_headers INTERFACE third_party/clap/include third_party/oscairn-clap/include)
 
 # The phrase model and player, shared by the plugin, the tests and the tools.
-add_library(arp_engine STATIC src/phrase.cpp src/player.cpp src/record.cpp src/midi_import.cpp)
+add_library(arp_engine STATIC src/phrase.cpp src/player.cpp src/record.cpp src/midi_import.cpp src/style_tables.cpp)
 target_include_directories(arp_engine PUBLIC src)
 target_compile_options(arp_engine PRIVATE -Wall -Wextra)
 

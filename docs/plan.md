@@ -22,7 +22,7 @@ sections 1.2, 9 and 10.
 | Area | Played today | Not yet |
 |---|---|---|
 | Phrases | chord-relative, walker, template and absolute notes; controller and pitch-bend lanes; patterns per held-key count | - |
-| Style tracks | root-fixed voices on the measured rule | root-transposed voices and other transposition tables (approximated) |
+| Style tracks | root-fixed voices on the measured rule; root fixed with table 0 as written; root-transposed notes by measured cells (tables 0 to 4, nine to 17 chord types, source C major 7) | the cells not measured, tables 5 to 10, the guitar rules, other source chords (approximated, KD1) |
 | Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator); scene arpeggio select (Slot per scene); the Common offsets, folded into each part | sums past a parameter's range are limited (KD22) |
 
 ## 3. Coverage
@@ -43,7 +43,7 @@ element that can play). Personal library (an arpeggio kept only where it is swit
 | Gap | Performances (stock) | Parts (stock) | Changes the sound | Status |
 |---|---|---|---|---|
 | Arpeggio Master Switch (approximated: off: folded into the part's arpeggio Switch (no Performance-level switch yet)) | 1525 | 1898 | yes | carried by the plugin parameter and the converter after this count; not recounted |
-| Arp 1-8 Number (approximated: style track: transposition approximated) | 575 | 855 | yes | open |
+| Arp 1-8 Number (approximated: style track: transposition approximated) | 575 | 855 | yes | measured in part (doc/plan.md, section 10); the rest approximated, KD1; the converter still reports it as approximated; not recounted |
 | Arp Fixed SD/BD (dropped: acts only on Drum Parts (measured); off here) | 8 | 9 | yes | open |
 | Arp 1-8 Number (dropped: event BN skipped) | 8 | 9 | yes | open |
 | Arp 1-8 Number (dropped: negative gate played as one tick) | 2 | 2 | yes | open |
@@ -73,5 +73,5 @@ A port counts as done when all of these hold: the test suite and the cost gates 
 
 ## 5. Next
 
-1. Style tracks: the transposition of root-transposed voices and the other tables (575 Performances approximated).
+1. Style tracks: the cells and tables still unmeasured (tables 5 to 10, the guitar rules, other source chords, degrees 3, 6, 7 and 8 of table 1), KD1 (575 Performances approximated before the measurement above).
 2. The measurement of the reference's limit for a rate or offset sum past its range (known difference KD22), then the open milestones of [doc/plan.md](../doc/plan.md), section 7.
