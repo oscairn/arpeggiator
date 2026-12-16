@@ -23,23 +23,31 @@ jobs:
           - name: macos
             os: macos-15
             compiler: appleclang
+          - name: windows-x86_64
+            os: windows-2022
+            compiler: msvc
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: hendrikmuhs/ccache-action@v1.2.24
+        if: runner.os != 'Windows'
         with:
           key: arpeggiator-${{ matrix.os }}-${{ matrix.compiler }}-Release-none
           max-size: 200M
           evict-old-files: job
       - name: Configure
+        if: runner.os != 'Windows'
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --config Release --parallel
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure
 
   sanitizers:
     strategy:

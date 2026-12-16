@@ -6,7 +6,12 @@
 // (against the constants in `src/player.h`, `src/phrase.h` and `src/record.h`). Not checked: the other
 // "Unit / value labels" cells, the "What it does" column, and the `src/plugin.cpp` constants.
 #include <clap/clap.h>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -121,9 +126,15 @@ static std::string hidden_value(const std::string& name) {
 
 int main(int argc, char** argv) {
     if (argc < 3) { std::printf("usage: test_docs PLUGIN.clap DOCS_DIR\n"); return 2; }
+#ifdef _WIN32
+    HMODULE lib = LoadLibraryA(argv[1]);
+    if (!lib) { std::printf("LoadLibraryA: error %lu\n", GetLastError()); return 1; }
+    auto* entry = reinterpret_cast<const clap_plugin_entry_t*>(GetProcAddress(lib, "clap_entry"));
+#else
     void* lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!lib) { std::printf("dlopen: %s\n", dlerror()); return 1; }
     auto* entry = static_cast<const clap_plugin_entry_t*>(dlsym(lib, "clap_entry"));
+#endif
     CHECK(entry && entry->init(argv[1]));
     auto* factory = static_cast<const clap_plugin_factory_t*>(entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
     CHECK(factory && factory->get_plugin_count(factory) == 1);
@@ -181,7 +192,11 @@ int main(int argc, char** argv) {
 
     p->destroy(p);
     entry->deinit();
+#ifdef _WIN32
+    FreeLibrary(lib);
+#else
     dlclose(lib);
+#endif
     std::printf("%s (%d failed checks)\n", failures ? "FAIL" : "ok", failures);
     return failures ? 1 : 0;
 }
