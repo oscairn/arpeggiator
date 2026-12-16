@@ -337,7 +337,7 @@ calibration; gate length within 5 ms. A probe passes only if every note passes.
 | M2 | Extractor and converter notes | All factory and user arps convert and parse |
 | M3 | Measurements of the most used settings and arps | Proposed gate on each probe |
 | M4 | Style tracks (R25), accent (R17), SFX (R18), Fixed SD/BD (R19) measured | Proposed gate |
-| M5 | Record mode (done, tested), MIDI import in the C++ library, phrase editor operations, asset references (done, tested: optional, embedded fallback) | Tests; editor description draft agreed with Oscairn |
+| M5 | Record mode (done, tested), MIDI import in the C++ library (done, tested: `arp::importMidi`, `src/midi_import.cpp`, the same conversion as `tools/midi_to_phrase.py`), phrase editor operations (open: need the editor description agreed with Oscairn), asset references (done, tested: optional, embedded fallback) | Tests; editor description draft agreed with Oscairn |
 | M6 | Motion-sequencer lanes on the same engine | Separate plan |
 
 ## 8. Alignment with Oscairn RFC 0032
@@ -399,8 +399,9 @@ agrees with it except where noted:
   phrase-format.md), which works in any CLAP host and needs nothing from Oscairn. RFC 0032's host
   note capture with a **Make phrase** action would give retroactive capture; it should call the same
   conversion. Today the conversion exists twice (C++ in `src/record.cpp` for the plugin, Python in
-  `tools/midi_to_phrase.py`); moving MIDI import into the C++ library as the `phrase.import-midi`
-  operation RFC 0032 describes is milestone M5. Whether both recorders are kept is the owner's call.
+  `tools/midi_to_phrase.py`); the C++ library now has the import too (`arp::importMidi`, tested against the same
+  clip as the Python tool's test), and the host operation `phrase.import-midi` RFC 0032 describes is the part of
+  milestone M5 still open, with the editor operations. Whether both recorders are kept is the owner's call.
 - **`author` and `tags`** are in the format before version 1 is frozen.
 - **Style tracks (R25):** root-fixed voices follow a rule measured on three chords; root-transposed
   voices remain an approximation built from chord-tone rules (KD1).
