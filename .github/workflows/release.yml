@@ -50,14 +50,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: hendrikmuhs/ccache-action@v1.2.24
-        if: runner.os != 'Windows' && inputs.cache != false && vars.OSCAIRN_CI_CACHE != 'off'
+        if: runner.os != 'Windows' && (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off'
         with:
           key: arpeggiator-release-${{ matrix.name }}-${{ matrix.os }}-${{ matrix.compiler }}-Release
           max-size: 200M
           evict-old-files: job
       - name: Build
         env:
-          CMAKE_CXX_COMPILER_LAUNCHER: ${{ runner.os != 'Windows' && inputs.cache != false && vars.OSCAIRN_CI_CACHE != 'off' && 'ccache' || '' }}
+          CMAKE_CXX_COMPILER_LAUNCHER: ${{ runner.os != 'Windows' && (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off' && 'ccache' || '' }}
         run: |
           set -euo pipefail
           tools/release/build.sh '${{ matrix.name }}' dist
