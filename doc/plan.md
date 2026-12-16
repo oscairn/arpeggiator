@@ -337,7 +337,7 @@ calibration; gate length within 5 ms. A probe passes only if every note passes.
 | M2 | Extractor and converter notes | All factory and user arps convert and parse |
 | M3 | Measurements of the most used settings and arps | Proposed gate on each probe |
 | M4 | Style tracks (R25), accent (R17), SFX (R18), Fixed SD/BD (R19) measured | Proposed gate |
-| M5 | Record mode (done, tested), MIDI import in the C++ library, phrase editor operations, asset references (done, tested: optional, embedded fallback) | Tests; editor description draft agreed with Oscairn |
+| M5 | Record mode (done, tested), MIDI import in the C++ library (done, tested: `arp::importMidi`, `src/midi_import.cpp`, the same conversion as `tools/midi_to_phrase.py`), phrase editor operations (open: need the editor description agreed with Oscairn), asset references (done, tested: optional, embedded fallback) | Tests; editor description draft agreed with Oscairn |
 | M6 | Motion-sequencer lanes on the same engine | Separate plan |
 
 ## 8. Alignment with Oscairn RFC 0032
@@ -399,8 +399,9 @@ agrees with it except where noted:
   phrase-format.md), which works in any CLAP host and needs nothing from Oscairn. RFC 0032's host
   note capture with a **Make phrase** action would give retroactive capture; it should call the same
   conversion. Today the conversion exists twice (C++ in `src/record.cpp` for the plugin, Python in
-  `tools/midi_to_phrase.py`); moving MIDI import into the C++ library as the `phrase.import-midi`
-  operation RFC 0032 describes is milestone M5. Whether both recorders are kept is the owner's call.
+  `tools/midi_to_phrase.py`); the C++ library now has the import too (`arp::importMidi`, tested against the same
+  clip as the Python tool's test), and the host operation `phrase.import-midi` RFC 0032 describes is the part of
+  milestone M5 still open, with the editor operations. Whether both recorders are kept is the owner's call.
 - **`author` and `tags`** are in the format before version 1 is frozen.
 - **Style tracks (R25):** root-fixed voices follow a rule measured on three chords; root-transposed
   voices remain an approximation built from chord-tone rules (KD1).
@@ -427,6 +428,7 @@ reproduce, where in the code. Entries are added as measurements find them and re
 | KD19 | `bounce2`: the reference leaves out the phrase's first event (`p0-1`) on every pass; the engine plays it | a reference phrase (`bounce2`), both passes | Unknown (one probe) | Unresolved | `bounce2` probe | `Player::playEvent` (bounce2) |
 | KD20 | `bounce`: three notes start 12–14 ms earlier in the reference, and last as much longer, than the engine plays them | a reference phrase at 1.30, 2.06 and 4.30 s of `bounce` | Unknown: possibly the analysis (overlapping notes of neighbouring keys) | Unresolved | `bounce` probe | — |
 | KD21 | Chord Source Harmony plays on the host's chord (`oscairn.harmony`) instead of the held keys; the reference has no such setting | Only with Chord Source set to Harmony; off by default and in converted Performances | An extension for Oscairn (decision 10) | Deliberate | `tests/test_player.cpp`, `chord_source_harmony_…` | `Player::chordKeys`, `Player::setHarmony` |
+| KD22 | Where a Part's arpeggio rate or offset plus a Common offset (or a Scene's) adds up beyond the parameter's range, the converter limits the sum to the range (Quantize Strength 0..100, Swing −120..120, Velocity Rate and Gate Rate 0..200) before the slot offset is added; the reference's own limit for such a sum is not measured | 4 stock Performances (Quantize Strength sum 200; Swing 167; Velocity Rate −56 to −9 and, in a Scene, 240; Gate Rate 235) | Unknown: needs a measurement of the reference with a sum past the range | Unresolved, to measure | Convert a Performance whose Part rate and Common offset add up past the range; the converter report says "limited" | `performance-converter`, `perfconv/arp.py` (`summed`), `perfconv/scenes.py` |
 
 ## 10. Measurement results
 
