@@ -23,7 +23,7 @@ sections 1.2, 9 and 10.
 |---|---|---|
 | Phrases | chord-relative, walker, template and absolute notes; controller and pitch-bend lanes; patterns per held-key count | - |
 | Style tracks | root-fixed voices on the measured rule | root-transposed voices and other transposition tables (approximated) |
-| Performance level | - | the Performance-level arpeggio switch (folded into each part's switch by the converter); scene arpeggio select |
+| Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator) | scene arpeggio select |
 
 ## 3. Coverage
 
@@ -42,7 +42,7 @@ element that can play). Personal library (an arpeggio kept only where it is swit
 
 | Gap | Performances (stock) | Parts (stock) | Changes the sound | Status |
 |---|---|---|---|---|
-| Arpeggio Master Switch (approximated: off: folded into the part's arpeggio Switch (no Performance-level switch yet)) | 1525 | 1898 | yes | open |
+| Arpeggio Master Switch (approximated: off: folded into the part's arpeggio Switch (no Performance-level switch yet)) | 1525 | 1898 | yes | carried by the plugin parameter and the converter after this count; not recounted |
 | Arp 1-8 Number (approximated: style track: transposition approximated) | 575 | 855 | yes | open |
 | Arp Fixed SD/BD (dropped: acts only on Drum Parts (measured); off here) | 8 | 9 | yes | open |
 | Arp 1-8 Number (dropped: event BN skipped) | 8 | 9 | yes | open |
@@ -73,7 +73,6 @@ A port counts as done when all of these hold: the test suite and the cost gates 
 
 ## 5. Next
 
-1. A Performance-level arpeggio switch (1525 stock Performances approximated today), with the converter.
-2. Style tracks: the transposition of root-transposed voices and the other tables (575 Performances approximated).
-3. The rest of the arpeggio settings the converter does not carry (seventeenth and last cross-engine package; 20
+1. Style tracks: the transposition of root-transposed voices and the other tables (575 Performances approximated).
+2. The rest of the arpeggio settings the converter does not carry (seventeenth and last cross-engine package; 20
    stock Performances), then the open milestones of [doc/plan.md](../doc/plan.md), section 7.

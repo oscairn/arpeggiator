@@ -40,7 +40,7 @@ and are not linked into the test, so they are documented but not checked.
 | `arp::kTagsSize` | `int` | 128 | `src/phrase.h:18` | Bytes of a phrase's tags. |
 | `arp::kAnyCount` | `int` | 128 | `src/phrase.h:19` | The `maxHeld` value that means "any held count" (`Player::trackPlays`). |
 | `kSysexId` | `uint8_t[6]` | `F0 7D 4F 50 48 52` | `src/plugin.cpp:107` | The system-exclusive header of a pushed phrase: the non-commercial manufacturer ID, then "OPHR" (`Plugin::sysex`, `doc/phrase-format.md`). |
-| `kParamCount` | `int` | `kBaseCount + 16 + 3 + 1` (28 + 16 + 3 + 1 = 48) | `src/plugin.cpp:87` | Number of CLAP parameters; the `params` extension reports this many. |
+| `kParamCount` | `int` | `kBaseCount + 16 + 3 + kTailCount` (28 + 16 + 3 + 2 = 49) | `src/plugin.cpp:87` | Number of CLAP parameters; the `params` extension reports this many. |
 | `kInboxSize` | `size_t` | 1 << 18 (262144) | `src/plugin.cpp:108` | Bytes of the main-thread inbox a pushed phrase waits in; a larger push is dropped (`Plugin::sysex`). |
 
 ## Making your own
