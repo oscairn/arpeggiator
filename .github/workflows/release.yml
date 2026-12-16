@@ -32,8 +32,13 @@ jobs:
             os: ubuntu-24.04-arm
           - name: linux-x86_64
             os: ubuntu-24.04
+          - name: windows-x86_64
+            os: windows-2022
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -43,8 +48,9 @@ jobs:
       - name: Test
         run: |
           set -euo pipefail
-          ctest --test-dir "dist/build-${{ matrix.name }}" --output-on-failure
+          ctest --test-dir "dist/build-${{ matrix.name }}" -C Release --output-on-failure
       - name: Dependency check
+        if: runner.os != 'Windows'  # check_deps.py reads Mach-O and ELF only
         run: |
           set -euo pipefail
           . tools/release/release.conf

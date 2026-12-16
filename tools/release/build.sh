@@ -15,16 +15,24 @@ out=${2:?usage: build.sh <platform> <outdir>}
 case $platform in
   macos-*) want=Darwin ;;
   linux-*) want=Linux ;;
-  *) echo "build.sh: unknown platform '$platform' (macos-* or linux-*)" >&2; exit 2 ;;
+  windows-*) want=Windows ;;
+  *) echo "build.sh: unknown platform '$platform' (macos-*, linux-* or windows-*)" >&2; exit 2 ;;
 esac
-[ "$(uname -s)" = "$want" ] || {
-    echo "build.sh: platform '$platform' needs $(uname -s != $want); build each platform on its own runner" >&2
+os=$(uname -s)
+case $os in MINGW*|MSYS*|CYGWIN*) os=Windows ;; esac
+[ "$os" = "$want" ] || {
+    echo "build.sh: platform '$platform' needs $want, this is $os; build each platform on its own runner" >&2
     exit 1; }
 
 mkdir -p "$out"
 build=$out/build-$platform
 rm -rf "$build"
 cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release
-cmake --build "$build" --parallel
-cp "$build/$CLAP_TARGET.clap" "$out/$NAME-$platform.clap"
+cmake --build "$build" --config Release --parallel
+if [ -f "$build/Release/$CLAP_TARGET.clap" ]; then
+  clap=$build/Release/$CLAP_TARGET.clap
+else
+  clap=$build/$CLAP_TARGET.clap
+fi
+cp "$clap" "$out/$NAME-$platform.clap"
 echo "build.sh: built $out/$NAME-$platform.clap"

@@ -5,7 +5,12 @@
 // processes (for ThreadSanitizer). With a states directory, the states saved by each published version open with
 // their parameters (tests/states).
 #include <clap/clap.h>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #include <oscairn-clap/assets.h>
 #include <oscairn-clap/beat.h>
 #include <oscairn-clap/harmony.h>
@@ -245,9 +250,15 @@ void savedStates(const clap_plugin_factory_t* factory, const std::string& dir) {
 
 int main(int argc, char** argv) {
     if (argc < 2) { std::printf("usage: plugin_tests PLUGIN.clap [STATES_DIR]\n"); return 2; }
+#ifdef _WIN32
+    HMODULE lib = LoadLibraryA(argv[1]);
+    if (!lib) { std::printf("LoadLibraryA: error %lu\n", GetLastError()); return 1; }
+    auto* entry = reinterpret_cast<const clap_plugin_entry_t*>(GetProcAddress(lib, "clap_entry"));
+#else
     void* lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!lib) { std::printf("dlopen: %s\n", dlerror()); return 1; }
     auto* entry = static_cast<const clap_plugin_entry_t*>(dlsym(lib, "clap_entry"));
+#endif
     CHECK(entry && entry->init(argv[1]));
     auto* factory = static_cast<const clap_plugin_factory_t*>(entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
     CHECK(factory && factory->get_plugin_count(factory) == 1);
@@ -255,7 +266,11 @@ int main(int argc, char** argv) {
     if (argc > 2) {  // the saved states only (the CMake test saved_states)
         savedStates(factory, argv[2]);
         entry->deinit();
+#ifdef _WIN32
+        FreeLibrary(lib);
+#else
         dlclose(lib);
+#endif
         std::printf("saved states %s (%d failed checks)\n", failures ? "FAIL" : "ok", failures);
         return failures ? 1 : 0;
     }
@@ -783,7 +798,11 @@ int main(int argc, char** argv) {
     }
 
     entry->deinit();
+#ifdef _WIN32
+    FreeLibrary(lib);
+#else
     dlclose(lib);
+#endif
     std::printf("%s (%d failed checks)\n", failures ? "FAIL" : "ok", failures);
     return failures ? 1 : 0;
 }

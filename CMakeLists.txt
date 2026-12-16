@@ -11,11 +11,19 @@ target_include_directories(clap_headers INTERFACE third_party/clap/include third
 # The phrase model and player, shared by the plugin, the tests and the tools.
 add_library(arp_engine STATIC src/phrase.cpp src/player.cpp src/record.cpp src/midi_import.cpp src/style_tables.cpp)
 target_include_directories(arp_engine PUBLIC src)
-target_compile_options(arp_engine PRIVATE -Wall -Wextra)
+if(MSVC)
+    target_compile_options(arp_engine PRIVATE /W4)
+else()
+    target_compile_options(arp_engine PRIVATE -Wall -Wextra)
+endif()
 
 add_library(oscairn_arpeggiator MODULE src/plugin.cpp)
 target_link_libraries(oscairn_arpeggiator PRIVATE arp_engine clap_headers)
-target_compile_options(oscairn_arpeggiator PRIVATE -Wall -Wextra)
+if(MSVC)
+    target_compile_options(oscairn_arpeggiator PRIVATE /W4)
+else()
+    target_compile_options(oscairn_arpeggiator PRIVATE -Wall -Wextra)
+endif()
 set_target_properties(oscairn_arpeggiator PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME oscairn-arpeggiator
     CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 install(TARGETS oscairn_arpeggiator LIBRARY DESTINATION lib/clap)
@@ -47,8 +55,10 @@ endif()
 
 # Opens the plugin as Oscairn does with a temporary HOME (tests/privacy-check.sh): nothing may touch
 # the user's Documents, Desktop or Downloads, or create anything under HOME.
-add_executable(privacy_host tests/privacy-host.cpp)
-target_link_libraries(privacy_host PRIVATE clap_headers ${CMAKE_DL_LIBS})
-add_test(NAME privacy COMMAND ${CMAKE_SOURCE_DIR}/tests/privacy-check.sh $<TARGET_FILE:privacy_host>
-    $<TARGET_FILE:oscairn_arpeggiator> org.oscairn.arpeggiator
-    --library user=${CMAKE_SOURCE_DIR}/tests/privacy/library --state ${CMAKE_SOURCE_DIR}/tests/privacy/state)
+if(NOT WIN32)
+    add_executable(privacy_host tests/privacy-host.cpp)
+    target_link_libraries(privacy_host PRIVATE clap_headers ${CMAKE_DL_LIBS})
+    add_test(NAME privacy COMMAND ${CMAKE_SOURCE_DIR}/tests/privacy-check.sh $<TARGET_FILE:privacy_host>
+        $<TARGET_FILE:oscairn_arpeggiator> org.oscairn.arpeggiator
+        --library user=${CMAKE_SOURCE_DIR}/tests/privacy/library --state ${CMAKE_SOURCE_DIR}/tests/privacy/state)
+endif()
