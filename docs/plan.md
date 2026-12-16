@@ -23,7 +23,7 @@ sections 1.2, 9 and 10.
 |---|---|---|
 | Phrases | chord-relative, walker, template and absolute notes; controller and pitch-bend lanes; patterns per held-key count | - |
 | Style tracks | root-fixed voices on the measured rule | root-transposed voices and other transposition tables (approximated) |
-| Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator) | scene arpeggio select |
+| Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator); scene arpeggio select (Slot per scene); the Common offsets, folded into each part | sums past a parameter's range are limited (KD22) |
 
 ## 3. Coverage
 
@@ -47,12 +47,12 @@ element that can play). Personal library (an arpeggio kept only where it is swit
 | Arp Fixed SD/BD (dropped: acts only on Drum Parts (measured); off here) | 8 | 9 | yes | open |
 | Arp 1-8 Number (dropped: event BN skipped) | 8 | 9 | yes | open |
 | Arp 1-8 Number (dropped: negative gate played as one tick) | 2 | 2 | yes | open |
-| Scene Arpeggio Select (dropped: not converted yet) | 2 | - | yes | open |
-| Arp Quantize Strength (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 4 | yes | open |
-| Arp Velocity Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 3 | yes | open |
-| Swing (approximated: with the Common Swing Offset it sums to N, beyond N..N; limited) | 1 | 2 | yes | open |
-| Arp Gate Time Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 1 | yes | open |
-| Arpeggio Velocity Rate Offset (dropped: not converted yet) | 1 | - | yes | open |
+| Scene Arpeggio Select (dropped: not converted yet) | 2 | - | yes | carried per scene; the Performances counted have no arpeggio to select between, so the converter no longer reports it (not recounted) |
+| Arp Quantize Strength (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 4 | yes | known difference KD22 (limit of a sum past the range: to measure) |
+| Arp Velocity Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 3 | yes | known difference KD22 (limit of a sum past the range: to measure) |
+| Swing (approximated: with the Common Swing Offset it sums to N, beyond N..N; limited) | 1 | 2 | yes | known difference KD22 (limit of a sum past the range: to measure) |
+| Arp Gate Time Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 1 | yes | known difference KD22 (limit of a sum past the range: to measure) |
+| Arpeggio Velocity Rate Offset (dropped: not converted yet) | 1 | - | yes | carried (folded into each part and each scene's sums); the Performance counted has no arpeggio, so it is no longer reported (not recounted) |
 
 Only in the personal library (not in the stock set):
 
@@ -74,5 +74,4 @@ A port counts as done when all of these hold: the test suite and the cost gates 
 ## 5. Next
 
 1. Style tracks: the transposition of root-transposed voices and the other tables (575 Performances approximated).
-2. The rest of the arpeggio settings the converter does not carry (seventeenth and last cross-engine package; 20
-   stock Performances), then the open milestones of [doc/plan.md](../doc/plan.md), section 7.
+2. The measurement of the reference's limit for a rate or offset sum past its range (known difference KD22), then the open milestones of [doc/plan.md](../doc/plan.md), section 7.
