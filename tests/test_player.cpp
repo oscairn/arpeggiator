@@ -255,6 +255,8 @@ TEST(quantize_strength_and_swing) {
     s.quantizeStrength = 100;
     s.swing = 40;  // the second grid position is late
     CHECK(onTicks(render(*ph, s, {on(0, 60)}, 480)) == std::vector<long>({0, 160 * kTick, 240 * kTick}));
+    s.swing = 167;  // measured: a sum past 120 is not limited; the late position goes past the next grid line
+    CHECK(onTicks(render(*ph, s, {on(0, 60)}, 480)) == std::vector<long>({0, 240 * kTick, 287 * kTick}));
 }
 
 TEST(octave_range_climbs_each_pass_and_widens_walkers) {
