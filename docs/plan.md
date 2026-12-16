@@ -22,8 +22,8 @@ sections 1.2, 9 and 10.
 | Area | Played today | Not yet |
 |---|---|---|
 | Phrases | chord-relative, walker, template and absolute notes; controller and pitch-bend lanes; patterns per held-key count | - |
-| Style tracks | root-fixed voices on the measured rule; root fixed with table 0 as written; root-transposed notes by measured cells (tables 0 to 4, nine to 17 chord types, source C major 7) | the cells not measured, tables 5 to 10, the guitar rules, other source chords (approximated, KD1) |
-| Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator); scene arpeggio select (Slot per scene); the Common offsets, folded into each part | sums past a parameter's range are limited (KD22) |
+| Style tracks | root-fixed voices on the measured rule; root fixed with table 0 as written; root-transposed notes by measured cells (tables 0 to 4, up to 17 chord types, source C major 7) | the cells not measured, tables 5 to 10, the guitar rules, other source chords (approximated, KD1) |
+| Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator); scene arpeggio select (Slot per scene); the Common offsets, folded into each part | - |
 
 ## 3. Coverage
 
@@ -48,10 +48,10 @@ element that can play). Personal library (an arpeggio kept only where it is swit
 | Arp 1-8 Number (dropped: event BN skipped) | 8 | 9 | yes | open |
 | Arp 1-8 Number (dropped: negative gate played as one tick) | 2 | 2 | yes | open |
 | Scene Arpeggio Select (dropped: not converted yet) | 2 | - | yes | carried per scene; the Performances counted have no arpeggio to select between, so the converter no longer reports it (not recounted) |
-| Arp Quantize Strength (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 4 | yes | known difference KD22 (limit of a sum past the range: to measure) |
-| Arp Velocity Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 3 | yes | known difference KD22 (limit of a sum past the range: to measure) |
-| Swing (approximated: with the Common Swing Offset it sums to N, beyond N..N; limited) | 1 | 2 | yes | known difference KD22 (limit of a sum past the range: to measure) |
-| Arp Gate Time Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 1 | yes | known difference KD22 (limit of a sum past the range: to measure) |
+| Arp Quantize Strength (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 4 | yes | measured: limited to 100, as converted (doc/plan.md, section 10) |
+| Arp Velocity Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 3 | yes | measured: limited to 200, as converted (doc/plan.md, section 10) |
+| Swing (approximated: with the Common Swing Offset it sums to N, beyond N..N; limited) | 1 | 2 | yes | not limited at 120 (measured); the Swing parameter now takes -240 to 240 (doc/plan.md, section 10) |
+| Arp Gate Time Rate (approximated: with the Common offset it sums to N, beyond N..N; limited) | 1 | 1 | yes | measured: limited to 200, as converted (doc/plan.md, section 10) |
 | Arpeggio Velocity Rate Offset (dropped: not converted yet) | 1 | - | yes | carried (folded into each part and each scene's sums); the Performance counted has no arpeggio, so it is no longer reported (not recounted) |
 
 Only in the personal library (not in the stock set):
@@ -74,4 +74,4 @@ A port counts as done when all of these hold: the test suite and the cost gates 
 ## 5. Next
 
 1. Style tracks: the cells and tables still unmeasured (tables 5 to 10, the guitar rules, other source chords, degrees 3, 6, 7 and 8 of table 1), KD1 (575 Performances approximated before the measurement above).
-2. The measurement of the reference's limit for a rate or offset sum past its range (known difference KD22), then the open milestones of [doc/plan.md](../doc/plan.md), section 7.
+2. The open milestones of [doc/plan.md](../doc/plan.md), section 7: the host operation `phrase.import-midi` and the phrase editor operations (with Oscairn).

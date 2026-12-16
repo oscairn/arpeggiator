@@ -35,7 +35,7 @@ published manual's arpeggio pages. The plugin column is the CLAP parameter (sect
 | Unit Multiply (Common, Scene) | 50 … 400 % | — | Converter |
 | Arp Quantize Value | 60 … 480 clocks | Quantize Value | 480 per quarter |
 | Arp Quantize Strength | 0 … 100 % | Quantize Strength | |
-| Swing (Part; Common offset; Scene) | −120 … +120 | Swing | Offsets summed by the converter |
+| Swing (Part; Common offset; Scene) | Part −120 … +120, sum −240 … +240 | Swing | Offsets summed by the converter (the parameter takes the sum, measured not limited at 120) |
 | Arp Velocity Rate | 0 … 200 % | Velocity Rate | |
 | Arp Gate Time Rate | 0 … 200 % | Gate Rate | |
 | Arp 1–8 Velocity / Gate Time Rate Offset | −100 … +100 % | Slot n Velocity / Gate Offset | |
@@ -428,7 +428,6 @@ reproduce, where in the code. Entries are added as measurements find them and re
 | KD19 | `bounce2`: the reference leaves out the phrase's first event (`p0-1`) on every pass; the engine plays it | a reference phrase (`bounce2`), both passes | Unknown (one probe) | Unresolved | `bounce2` probe | `Player::playEvent` (bounce2) |
 | KD20 | `bounce`: three notes start 12–14 ms earlier in the reference, and last as much longer, than the engine plays them | a reference phrase at 1.30, 2.06 and 4.30 s of `bounce` | Unknown: possibly the analysis (overlapping notes of neighbouring keys) | Unresolved | `bounce` probe | — |
 | KD21 | Chord Source Harmony plays on the host's chord (`oscairn.harmony`) instead of the held keys; the reference has no such setting | Only with Chord Source set to Harmony; off by default and in converted Performances | An extension for Oscairn (decision 10) | Deliberate | `tests/test_player.cpp`, `chord_source_harmony_…` | `Player::chordKeys`, `Player::setHarmony` |
-| KD22 | Where a Part's arpeggio rate or offset plus a Common offset (or a Scene's) adds up beyond the parameter's range, the converter limits the sum to the range (Quantize Strength 0..100, Swing −120..120, Velocity Rate and Gate Rate 0..200) before the slot offset is added; the reference's own limit for such a sum is not measured | 4 stock Performances (Quantize Strength sum 200; Swing 167; Velocity Rate −56 to −9 and, in a Scene, 240; Gate Rate 235) | Unknown: needs a measurement of the reference with a sum past the range | Unresolved, to measure | Convert a Performance whose Part rate and Common offset add up past the range; the converter report says "limited" | `performance-converter`, `perfconv/arp.py` (`summed`), `perfconv/scenes.py` |
 
 ## 10. Measurement results
 
@@ -587,6 +586,22 @@ gave 23 more that are not used: their notes land in other registers).
   so they are used on the source's own root only.
 - **Not measured:** the guitar rules (T 2: the notes land in a guitar chord's register, not a shifted copy of the source), tables
   5 to 10, sources other than C major 7, the retrigger field.
+
+### Limits of rate and offset sums (measured 2026-12-15)
+
+12 takes and then 6 more, with a calibration take (seven keys played, seven keys back, onsets within 2 ms) in each of the two sessions,
+of one factory phrase played over a held chord, with a part's own value and a Common offset set so the sum is at the end of the
+range or past it, and of a second phrase with off-grid notes for the quantize strength. Compared by note level (the velocity taken
+from the key, low enough not to hit the top of the probe's level range), note length and note onset:
+
+- **Velocity Rate:** 200 plus a Common offset of +40 plays exactly as 200 (level 0.0687 both; 140 gives 0.0315 and 100 0.0157, so the
+  offset works below the end): the sum is limited to 200.
+- **Gate Rate:** 200 plus +35 plays as 200 (length 0.2089 s both; 100 plus +40 gives 0.145 s against 0.1055 s for 100): limited to 200.
+- **Quantize Strength:** 100 plus +100 plays as 100 (every onset equal): limited to 100.
+- **Swing:** 120 plus +47 is **not** limited: the grid's late positions move 167 ticks, one note landing 287 ticks after the
+  phrase start against 240 at 120 (the same 120 reached as 100 plus 20 plays as 120). The Swing parameter now takes -240 to 240.
+
+The converter's limits for the three rates were right; the converter's limit for the swing sum is now the parameter's (-240 to 240).
 
 ## 11. Decisions for the owner
 

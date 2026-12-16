@@ -57,7 +57,7 @@ const ParamInfo kBase[] = {
     {pUnit, "Unit Multiply", "Timing", 0, 9, 3, kUnit},
     {pQuantize, "Quantize Value", "Timing", 0, 6, 2, kGrid},
     {pStrength, "Quantize Strength", "Timing", 0, 100, 0, nullptr},
-    {pSwing, "Swing", "Timing", -120, 120, 0, nullptr},
+    {pSwing, "Swing", "Timing", -240, 240, 0, nullptr},
     {pVelRate, "Velocity Rate", "Arpeggio", 0, 200, 100, nullptr},
     {pGateRate, "Gate Rate", "Arpeggio", 0, 200, 100, nullptr},
     {pOctRange, "Octave Range", "Arpeggio", -3, 3, 0, nullptr},

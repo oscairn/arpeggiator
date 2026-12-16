@@ -41,7 +41,7 @@ struct Settings {
     int unit = 3;               // index into kUnitPercent; 3 = 100 %
     int quantizeTicks = 120;    // grid at 480 per quarter: 60, 80, 120, 160, 240, 320, 480
     int quantizeStrength = 0;   // percent
-    int swing = 0;              // ticks at 480 per quarter, -120..120
+    int swing = 0;              // ticks at 480 per quarter, -240..240 (a part's -120..120 plus a Common offset)
     int velocityRate = 100;     // percent 0..200
     int gateRate = 100;         // percent 0..200
     int octaveRange = 0;        // -3..3
