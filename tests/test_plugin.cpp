@@ -219,7 +219,7 @@ const SavedState kSavedStates[] = {
     {"swing-octave", {{11, 30}, {14, 1}}},  // Swing 30, Octave Range 1
     {"hold-direct", {{2, 2}, {3, 2}, {5, 1}}},  // Hold On, Key Mode Direct, Trigger Toggle
 };
-const char* const kSavedVersions[] = {"0.1.3", "0.1.4", "0.1.8", "0.1.9"};
+const char* const kSavedVersions[] = {"0.1.3", "0.1.4", "0.1.8", "0.1.9", "0.2.0"};
 
 void savedStates(const clap_plugin_factory_t* factory, const std::string& dir) {
     for (const char* version : kSavedVersions) {
