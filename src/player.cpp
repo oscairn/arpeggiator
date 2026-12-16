@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "player.h"
+#include "style_tables.h"
 
 #include <algorithm>
 #include <cmath>
@@ -693,7 +694,8 @@ void Player::playStyleGroup(int ti, const int* events, int count, double clockTi
     for (int i = 0; i < count; ++i) {
         const Event& e = phrase_->events[events[i]];
         const StyleRule& rule = t.rules[e.key < lo ? 0 : e.key > hi ? 2 : 1];
-        if (rule.transpose == 1 && nv < kVoices) { voice[nv] = events[i]; source[nv++] = e.key; }
+        // Root fixed with table 0 (bypass) leaves the note as written (measured); the other tables voice it with the group.
+        if (rule.transpose == 1 && rule.table != 0 && nv < kVoices) { voice[nv] = events[i]; source[nv++] = e.key; }
         else playStyle(t, e, channel, clockTick, frame);
     }
     if (!nv) return;
@@ -734,6 +736,12 @@ void Player::playStyleGroup(int ti, const int* events, int count, double clockTi
         int d = cand[v][0];
         if (best >= 0) d = cand[v][best >> v & 1];
         else if (cand[v][1] < -cand[v][0]) d = cand[v][1];
+        // A note by itself (table 2, source C major 7) over a chord on the source's own root takes the measured change where there is one
+        // (other roots were measured too and follow no rule found yet: they keep the voicing below).
+        int measured = 0;
+        const StyleRule& own = t.rules[phrase_->events[voice[v]].key < lo ? 0 : phrase_->events[voice[v]].key > hi ? 2 : 1];
+        if (nv == 1 && count == 1 && own.table == 2 && t.styleType == 2 && root == t.styleRoot &&
+            styleChange(1, 2, target, ((source[v] - root) % 12 + 12) % 12, measured)) d = measured;
         playStyle(t, phrase_->events[voice[v]], channel, clockTick, frame, source[v] + d);
     }
 }
@@ -757,6 +765,9 @@ void Player::playStyle(const Track& t, const Event& e, int channel, double clock
     if (degree == thirdOf(from) && thirdOf(to) >= 0) delta = thirdOf(to) - degree;
     else if (degree == fifthOf(from) && fifthOf(to) >= 0) delta = fifthOf(to) - degree;
     else if (degree == seventhOf(from)) delta = seventhOf(to) >= 0 ? seventhOf(to) - degree : (to & 0x200 ? 9 - degree : 0);
+    // Root-transposed notes written on C major 7 follow the measured tables where there is a measured cell.
+    int measured = 0;
+    if (rule.transpose == 0 && t.styleType == 2 && styleChange(0, rule.table, target, degree, measured)) delta = measured;
     if (rule.transpose == 1) {
         key = fixedKey >= 0 ? fixedKey : key;
     } else {

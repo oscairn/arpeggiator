@@ -91,7 +91,7 @@ root-fixed voicing on three chords) are accepted as they stand, with more probes
 | R22 | Sync Quantize: a starting arp waits for the next grid line so parts started together stay together | Manual; shared grid while stopped tested hosted in Oscairn; reference multi-part start measured in `b6` (section 10) |
 | R23 | Per-track randomize: notes in a key/velocity window get a random key and velocity offset | To measure |
 | R24 | Walker positions continue across loops; they restart with the arp | To measure |
-| R25 | Style tracks transpose literal pitches written for a source chord to the held chord, with per-range rules (root transposition or fixed, transposition table, bass, range folding) and a chord filter. Root-fixed voices starting together are voiced together: tones of the held chord in their own register, a chord of four or more tones without its root, every tone covered where there are voices enough, least motion, ties upward | Root-fixed (table 2) Measured on C, Dm7, G7 (`soul_*_2`); root-transposed and other tables approximate |
+| R25 | Style tracks transpose literal pitches written for a source chord to the held chord, with per-range rules (root transposition or fixed, transposition table, bass, range folding) and a chord filter. Root-fixed voices starting together are voiced together: tones of the held chord in their own register, a chord of four or more tones without its root, every tone covered where there are voices enough, least motion, ties upward | Root-fixed (table 2) Measured on C, Dm7, G7 (`soul_*_2`) and, for a note by itself, on C chords (section 10); root fixed with table 0 plays the notes as written (measured); root-transposed: measured per table, chord type and degree for tables 0 to 4 over up to 17 chord types, the rest approximate; guitar rules not measured |
 
 R25 (about 30 % of factory tracks, mostly "_C"/genre arps) needs chord recognition and the note
 transposition tables; it lands as an approximation (milestone M4) and is measured separately.
@@ -404,7 +404,7 @@ agrees with it except where noted:
   milestone M5 still open, with the editor operations. Whether both recorders are kept is the owner's call.
 - **`author` and `tags`** are in the format before version 1 is frozen.
 - **Style tracks (R25):** root-fixed voices follow a rule measured on three chords; root-transposed
-  voices remain an approximation built from chord-tone rules (KD1).
+  voices follow measured cells of tables 0 to 4 and chord-tone rules for the rest (KD1).
 
 ## 9. Known differences from the reference
 
@@ -413,7 +413,7 @@ reproduce, where in the code. Entries are added as measurements find them and re
 
 | # | What | Size and where | Cause | Status | Reproduce | Code |
 | --- | --- | --- | --- | --- | --- | --- |
-| KD1 | Style tracks (R25): root-transposed voices move by root plus chord-tone rules, not the reference's transposition tables; root-fixed voices follow a rule measured only for table 2 on three chords | Root-transposed style tracks on chords other than their source chord, and root-fixed tracks with other tables or chords (unmeasured). a reference phrase now matches every key and time on C, Dm7 and G7 (`soul_c2`, `soul_dm7_2`, `soul_g7_2` pass); before: Dm7 27 of 36 notes, G7 none | Tables unknown; root-fixed rule fitted to three chords | Unresolved for root-transposed and other tables | `arp-render` a converted style phrase with root-transposed tracks on a chord other than its source chord | `Player::playStyle`, `Player::playStyleGroup` |
+| KD1 | Style tracks (R25): root-transposed notes written on C major 7 follow the measured cells of tables 0 to 4 (section 10) and, where a cell was not measured, root plus chord-tone rules; root-fixed voices follow the rule measured on three chords, a note by itself on a C chord follows the measured cells, and a note by itself over another root follows the chord-tone voicing, which matches 76 of 126 measured notes; the guitar rules (T 2), tables 5 to 10 and sources other than C major 7 are not measured | Root-transposed style tracks over chord types and degrees not in the measured cells; root-fixed notes by themselves over chords not on C; every guitar rule | Tables only partly measured (one batch, section 10) | Unresolved | `arp-render` a converted style phrase over a chord type or degree not listed in section 10 | `Player::playStyle`, `Player::playStyleGroup`, `src/style_tables.cpp` |
 | KD2 | A chord change while style notes sound does not re-pitch or stop them (the `rule … RETRIGGER` field is read but unused) | Style tracks only | Not implemented | Unresolved | Change the chord mid-note on a style phrase | `Player::playStyle` |
 | KD3 | Chord recognition (for chord filters and style tracks) uses the plugin's own interval table; unusual voicings may be named differently | Chord filters with partial masks, style tracks | Own design | Unresolved, to measure | Hold an unusual voicing on a style phrase | `Player::detectChord` |
 | KD4 | Walkers have no octave ceiling: octaves plus the full Octave Range are walked | Walker tracks with many octaves and a large positive Octave Range; the reference may limit the span (to measure) | the owner's rule: no limit beyond parameter ranges | Deliberate | `octaves 4` phrase with Octave Range +3 | `Player::playEvent`, walker branch |
@@ -549,6 +549,44 @@ Reading the failures (other than the known differences above):
   instead (both parts' arpeggios start with the first key), so it needs parts on separate MIDI
   channels or keys, which the recorder plays on one. Down walkers, the octave of absolute template
   notes under Output Octave, and Fixed SD/BD on a Drum Part.
+
+### R25 transposition tables (measured 2026-12-15)
+
+One batch of 239 takes (and a calibration take with the arpeggio off in each of 4 sessions: the seven keys played came back as
+the seven keys, onsets within 2 ms), recorded offline from the reference playing factory phrases whose style tracks use one rule
+over a held chord on the phrase's own root. Each phrase was played over 3 to 17 chord types (major, 6, major 7, add 9, augmented,
+minor, minor 6, minor 7, minor 7 flat 5, minor major 7, diminished, diminished 7, 7, 7 sus 4, 7 flat 5, 7 (9), sus 4); events with
+no other event within 70 ticks were paired with the one note the reference played for them, and each source degree's change
+(played key minus source key, in semitones, taken modulo 12 so the octave the result range puts it in does not matter) was taken
+per rule, chord type and degree where the events agreed (70 % and above). The cells are in `src/style_tables.cpp`: 336,
+namely 17 + 135 + 46 + 3 + 9 for root transposition tables 0 to 4 and 72 + 54 for root fixed tables 0 and 2 (the guitar rules
+gave 23 more that are not used: their notes land in other registers).
+
+- **Root fixed, table 0** plays every note as written: 207 of 207 notes of one phrase match over 9 chord types and 8 source degrees,
+  and the Output Octave Shift does not move them.
+- **Root transposed, table 0** leaves the note where the root puts it (degree 0 only measured).
+- **Root transposed, table 1** (the commonest, in about 1700 factory phrases), source degrees (above the source root) against chord type,
+  in semitones; "-" not measured or the events disagreed:
+
+| Degree | maj | maj7 | aug | m | m7 | m7b5 | dim | 7 | sus4 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0, 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 2 | 0 | 0 | 0 | 0 | - | -1 | - | -2 | 0 |
+| 4 | 0 | 0 | 0 | -1 | -1 | -1 | -1 | 0 | +1 |
+| 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | -1 |
+| 7 | - | - | +1 | - | - | - | - | - | - |
+| 9 | 0 | 0 | -1 | -2 | +1 | -1 | -1 | +1 | -2 |
+| 10 | 0 | 0 | 0 | 0 | -1 | -1 | 0 | -1 | 0 |
+| 11 | +1 | 0 | +1 | +1 | -1 | -1 | +1 | -1 | +1 |
+
+  The same cells, root transposed over roots D, G and A (a held-out set, not used to make the cells): the engine plays the
+  reference's key for 204 of 204 notes (before the cells: 195 of 204). Degree 7 (G) gave different changes for one phrase at two
+  octaves and is left out, as are degrees 3, 6 and 8.
+- **Root fixed, table 2, a note by itself:** over chords on C the cells agree with root-transposed table 1 where both were measured (degrees 2, 4, 5,
+  7, 11 measured here); over other roots the cells do not carry over (the engine's chord-tone voicing matches 76 of 126 notes, the cells 70),
+  so they are used on the source's own root only.
+- **Not measured:** the guitar rules (T 2: the notes land in a guitar chord's register, not a shifted copy of the source), tables
+  5 to 10, sources other than C major 7, the retrigger field.
 
 ## 11. Decisions for the owner
 
