@@ -343,6 +343,8 @@ struct State {
     chord: Chord,
 
     sounding: [Option<Sounding>; MAX_SOUNDING],
+    /// Just past the last sounding note's place, so that a block does not look through the empty ones after it.
+    sounding_end: usize,
     next_id: i32,
 
     /// The arp clock at the block start: phrase ticks scaled by Unit Multiply.
@@ -393,6 +395,7 @@ impl Default for State {
             last_channel: 0,
             chord: Chord { root: 0, kind: NO_CHORD, bass: 0 },
             sounding: [None; MAX_SOUNDING],
+            sounding_end: 0,
             next_id: 0,
             clock_tick: 0.0,
             ticks_per_frame: 0.0,
@@ -593,7 +596,7 @@ impl State {
     }
 
     fn sounding(&self) -> impl Iterator<Item = &Sounding> {
-        self.sounding.iter().flatten()
+        self.sounding[..self.sounding_end].iter().flatten()
     }
 
     /// Whether `events` more fit in this block, with the note-offs of everything sounding.
@@ -998,13 +1001,17 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         let Some(s) = self.state.sounding[index] else { return };
         // The note sounds until the host has its note-off.
         let off = OutputKind::NoteOff { key: s.key, id: s.id, input_id: s.input_id };
-        self.state.sounding[index] =
-            if self.emit(frame, s.channel, off) { None } else { Some(Sounding { off_tick: -1.0, ..s }) };
+        let sent = self.emit(frame, s.channel, off);
+        let state = &mut *self.state;
+        state.sounding[index] = if sent { None } else { Some(Sounding { off_tick: -1.0, ..s }) };
+        while state.sounding_end > 0 && state.sounding[state.sounding_end - 1].is_none() {
+            state.sounding_end -= 1;
+        }
     }
 
     /// Ends every sounding note `which` accepts.
     fn note_offs(&mut self, frame: u32, which: impl Fn(&Sounding) -> bool) {
-        for i in 0..MAX_SOUNDING {
+        for i in 0..self.state.sounding_end {
             if self.state.sounding[i].as_ref().is_some_and(&which) {
                 self.note_off(frame, i);
             }
@@ -1035,6 +1042,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             let channel = at.channel;
             self.state.sounding[free] =
                 Some(Sounding { key, channel, id, input_id, off_tick, pass_through, wait_pedal: false });
+            self.state.sounding_end = self.state.sounding_end.max(free + 1);
         }
     }
 
@@ -1192,7 +1200,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         }
         let pedal = self.state.pedal[usize::from(channel)];
         self.state.down[usize::from(channel)] &= !(1 << key);
-        let passed = self.state.sounding.iter().position(|s| {
+        let passed = self.state.sounding[..self.state.sounding_end].iter().position(|s| {
             s.is_some_and(|s| {
                 s.pass_through
                     && (s.channel, s.key) == (channel, key)
@@ -1548,7 +1556,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
                 next = (tick, Some(what));
             }
         };
-        for (i, s) in state.sounding.iter().enumerate() {
+        for (i, s) in state.sounding[..state.sounding_end].iter().enumerate() {
             if let Some(s) = s {
                 offer(s.off_tick, Next::NoteEnd(i));
             }
