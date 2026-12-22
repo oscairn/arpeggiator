@@ -6,8 +6,8 @@ playback rules, the milestones and the known differences, is [doc/plan.md](../do
 
 ## 1. Status
 
-Version 0.1.8. Which build of the arpeggiator the 2026-11-17 conversion run used is not recorded in the inputs:
-unverified. Implementation language today: C++. Everything in Oscairn's plugin set is to end up in Rust: the engines port after their coverage work, and new effect types are written in Rust from the start.
+Version 0.3.0. Which build of the arpeggiator the 2026-11-17 conversion run used is not recorded in the inputs:
+unverified. Implementation language: Rust since 0.3.0, C++ before. Everything in Oscairn's plugin set is to end up in Rust: the engines port after their coverage work, and new effect types are written in Rust from the start.
 
 ## 2. Supported
 
@@ -62,11 +62,11 @@ Only in the personal library (not in the stock set):
 
 ## 4. Port to Rust
 
-Status: not started.
+Status: done in 0.3.0. `plugin/tests/differential.rs` compares it with what the C++ version 0.2.3 sent.
 
 A port counts as done when all of these hold: the test suite and the cost gates below are carried over and pass against the Rust build; a saved state of the C++ version opens and plays the same; the plugin id, the parameter ids and the sound format stay the same. For this plugin:
 
-- Tests: the suite in `tests/` (phrase, player, plugin and record tests, the privacy check).
+- Tests: the suite in `arp-core/tests` and `plugin/tests` (phrase, player, plugin and record tests, the privacy check).
 - Cost gate: the repository has none today.
 - Saved state: the state format in [doc/phrase-format.md](../doc/phrase-format.md) opens, with its eight slots.
 - Same plugin id, parameters and phrase format (`oscairn-phrase 1`).

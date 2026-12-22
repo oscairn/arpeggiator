@@ -1,0 +1,21 @@
+[package]
+name = "oscairn-arpeggiator"
+description = "Phrase-based arpeggiator, a CLAP note effect"
+# the plugin's version, as its descriptor says it
+version = "0.3.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "oscairn_arpeggiator"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+arp-core = { path = "../arp-core" }
+# the platform's extension bindings, with clap-sys 0.5.0's CLAP types
+oscairn-clap-sys = { git = "https://github.com/oscairn/oscairn-clap", rev = "b4c085f8446df906f7520c35807345dee0689b27" }
+
+[lints]
+workspace = true

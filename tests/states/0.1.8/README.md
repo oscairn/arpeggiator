@@ -11,4 +11,4 @@ The build came from the published archive `0.1.8.olib` (sha256 `7f138fe574f353c5
 
 The states hold parameters only: no phrases and no assets.
 
-The non-default files were saved with the host's plugin check, which reports one failed check on them: "the edit changes the sound". That check compares audio, and this note effect makes none, so the failure is the check's and not the state's. The parameters read back as set, and the tests in `tests/test_plugin.cpp` (the `saved_states` test) open each file with the current build.
+The non-default files were saved with the host's plugin check, which reports one failed check on them: "the edit changes the sound". That check compares audio, and this note effect makes none, so the failure is the check's and not the state's. The parameters read back as set, and `plugin/tests/states.rs` opens each file with the current build.
