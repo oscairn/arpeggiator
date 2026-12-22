@@ -2,88 +2,67 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      cache:
-        description: 'Use the build caches (ccache; off: every job builds from nothing and saves nothing)'
-        type: boolean
-        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  build-and-test:
+  build:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: linux-x86_64
-            os: ubuntu-24.04
-            compiler: gcc
-          - name: linux-arm64
-            os: ubuntu-24.04-arm
-            compiler: gcc
-          - name: macos
-            os: macos-15
-            compiler: appleclang
-          - name: windows-x86_64
-            os: windows-2022
-            compiler: msvc
-    name: ${{ matrix.name }}
+          - { platform: macos-arm64, os: macos-15, lib: liboscairn_arpeggiator.dylib }
+          - { platform: macos-x86_64, os: macos-15, lib: liboscairn_arpeggiator.dylib, target: x86_64-apple-darwin }
+          - { platform: linux-x86_64, os: ubuntu-24.04, lib: liboscairn_arpeggiator.so }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm, lib: liboscairn_arpeggiator.so }
+          - { platform: windows-x86_64, os: windows-2025, lib: oscairn_arpeggiator.dll }
+    name: ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: hendrikmuhs/ccache-action@v1.2.24
-        if: runner.os != 'Windows' && (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off'
-        with:
-          key: arpeggiator-${{ matrix.os }}-${{ matrix.compiler }}-Release-none
-          max-size: 200M
-          evict-old-files: job
-      - name: Configure
-        run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-          ${{ runner.os != 'Windows' && (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off' && '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache' || '' }}
-      - name: Build
-        run: cmake --build build --config Release --parallel
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          if [ -n "${{ matrix.target }}" ]; then rustup target add ${{ matrix.target }}; fi
+      - name: Format and lints
+        if: matrix.platform == 'linux-x86_64'
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          python3 tools/test_midi_to_phrase.py
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        if: matrix.target == ''
+        run: cargo test --release --workspace
+      - name: Build
+        run: |
+          set -euo pipefail
+          target=${{ matrix.target }}
+          cargo build --release -p oscairn-arpeggiator ${target:+--target $target}
+          mkdir -p dist
+          cp "target/${target:+$target/}release/${{ matrix.lib }}" "dist/oscairn-arpeggiator-${{ matrix.platform }}.clap"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clap-${{ matrix.platform }}
+          path: dist/*.clap
 
-  sanitizers:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: asan-ubsan
-            flags: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
-          - name: tsan
-            flags: -fsanitize=thread
-    name: ${{ matrix.name }}
+  no-std:
+    # The player builds without the standard library, for an instrument with no operating system.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # ThreadSanitizer cannot map its shadow memory with the runner kernel's default ASLR entropy.
-      - name: Lower ASLR entropy
-        run: sudo sysctl vm.mmap_rnd_bits=28
-      - uses: hendrikmuhs/ccache-action@v1.2.24
-        if: (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off'
-        with:
-          key: arpeggiator-ubuntu-24.04-clang-Debug-${{ matrix.name }}
-          max-size: 200M
-          evict-old-files: job
-      - name: Configure
-        run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++
-          ${{ (github.event_name != 'workflow_dispatch' || inputs.cache != false) && vars.OSCAIRN_CI_CACHE != 'off' && '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache' || '' }}
-          "-DCMAKE_CXX_FLAGS=${{ matrix.flags }} -g"
-          "-DCMAKE_EXE_LINKER_FLAGS=${{ matrix.flags }}"
-          "-DCMAKE_MODULE_LINKER_FLAGS=${{ matrix.flags }}"
-      - name: Build
-        run: cmake --build build --parallel
-      - name: Test
-        env:
-          ASAN_OPTIONS: detect_leaks=1
-          TSAN_OPTIONS: halt_on_error=1
-        run: ctest --test-dir build --output-on-failure
+      - run: rustup target add thumbv7em-none-eabihf
+      - run: cargo build --release -p arp-core --target thumbv7em-none-eabihf

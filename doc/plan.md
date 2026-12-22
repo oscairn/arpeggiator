@@ -191,7 +191,7 @@ note-offs; one wildcard `NOTE_CHOKE` at the start of the next block ends them do
 instance sends none, so this is the one output that can differ, and only when reset finds notes
 sounding). The last block's transport position is kept: it is only read to notice a jump, which
 restarts a running phrase, and none runs after a reset. Tested against fresh instances in
-`tests/test_plugin.cpp` (reset case) and `tests/test_player.cpp` (`reset_plays_as_a_new_player…`).
+`plugin/tests/plugin.rs` (reset case) and `arp-core/tests/player.rs` (`reset_plays_as_a_new_player…`).
 A state load drops what was handed over before it, which belongs to the state it replaces: a
 replaced phrase not yet freed (it held the new one back until the next main-thread call), a pushed
 phrase and a finished recording (both would have landed on the new state).
@@ -213,12 +213,12 @@ of the instance's own clock (KD6). A transport start does not count as a song-po
 ### 4.2.1 Host-facing guarantees
 
 - The tempo the clock and the recorder use is the host's, 120 if zero, negative or non-finite, else
-  clamped to 20..999 BPM (`cleanTempo`).
-- A block carries at most 128 events from the player (`kMaxBlockEvents`), note-offs of sounding
+  clamped to 20..999 BPM (`clean_tempo`).
+- A block carries at most 128 events from the player (`MAX_BLOCK_EVENTS`), note-offs of sounding
   notes included: notes and controllers stop being generated while events sent plus notes sounding
   would pass the cap, and generation goes on from the same musical position in the next block, late
   but not lost (a single crowded moment that needs more than the cap alone may drop notes). The
-  step loop is bounded by that cap and, for moments that send nothing, by `kMaxSteps`; no step
+  step loop is bounded by that cap and, for moments that send nothing, by `MAX_STEPS`; no step
   length is stretched.
 - Every event the plugin sends has a time in [0, frames) and not before the one sent before it,
   generated and passed-through events alike. A block of no frames sends nothing; note-offs due wait
@@ -337,14 +337,14 @@ calibration; gate length within 5 ms. A probe passes only if every note passes.
 | M2 | Extractor and converter notes | All factory and user arps convert and parse |
 | M3 | Measurements of the most used settings and arps | Proposed gate on each probe |
 | M4 | Style tracks (R25), accent (R17), SFX (R18), Fixed SD/BD (R19) measured | Proposed gate |
-| M5 | Record mode (done, tested), MIDI import in the C++ library (done, tested: `arp::importMidi`, `src/midi_import.cpp`, the same conversion as `tools/midi_to_phrase.py`), phrase editor operations (open: need the editor description agreed with Oscairn), asset references (done, tested: optional, embedded fallback) | Tests; editor description draft agreed with Oscairn |
+| M5 | Record mode (done, tested), MIDI import in the library (done, tested: `midi_import::import_midi`, `arp-core/src/midi_import.rs`, the same conversion as `tools/midi_to_phrase.py`), phrase editor operations (open: need the editor description agreed with Oscairn), asset references (done, tested: optional, embedded fallback) | Tests; editor description draft agreed with Oscairn |
 | M6 | Motion-sequencer lanes on the same engine | Separate plan |
 
 ## 8. Alignment with Oscairn RFC 0032
 
 RFC 0032 (Oscairn's side of the arpeggiator) was read at Oscairn commit 6396d9c and again at
-3b58efe, whose SDK headers (`beat.h`, `assets.h`, `harmony.h`) are vendored unchanged in
-`third_party/oscairn-clap` at oscairn/oscairn-clap 7b5c4e0 (commit in `upstream.json`). This plan
+3b58efe, whose SDK structs (`beat.h`, `assets.h`, `harmony.h`) come from the bindings in
+oscairn/oscairn-clap (commit in `plugin/Cargo.toml`). This plan
 agrees with it except where noted:
 
 - **Pushed phrases are parsed on the main thread** (resolves RFC 0032's open question and an
@@ -398,8 +398,8 @@ agrees with it except where noted:
 - **Recording by playing:** the plugin has its own record mode (Record, Record Bars, Record Convert;
   phrase-format.md), which works in any CLAP host and needs nothing from Oscairn. RFC 0032's host
   note capture with a **Make phrase** action would give retroactive capture; it should call the same
-  conversion. Today the conversion exists twice (C++ in `src/record.cpp` for the plugin, Python in
-  `tools/midi_to_phrase.py`); the C++ library now has the import too (`arp::importMidi`, tested against the same
+  conversion. Today the conversion exists twice (Rust in `arp-core/src/record.rs` for the plugin, Python in
+  `tools/midi_to_phrase.py`); the library now has the import too (`midi_import::import_midi`, tested against the same
   clip as the Python tool's test), and the host operation `phrase.import-midi` RFC 0032 describes is the part of
   milestone M5 still open, with the editor operations. Whether both recorders are kept is the owner's call.
 - **`author` and `tags`** are in the format before version 1 is frozen.
@@ -413,21 +413,21 @@ reproduce, where in the code. Entries are added as measurements find them and re
 
 | # | What | Size and where | Cause | Status | Reproduce | Code |
 | --- | --- | --- | --- | --- | --- | --- |
-| KD1 | Style tracks (R25): root-transposed notes written on C major 7 follow the measured cells of tables 0 to 4 (section 10) and, where a cell was not measured, root plus chord-tone rules; root-fixed voices follow the rule measured on three chords, a note by itself on a C chord follows the measured cells, and a note by itself over another root follows the chord-tone voicing, which matches 76 of 126 measured notes; the guitar rules (T 2), tables 5 to 10 and sources other than C major 7 are not measured | Root-transposed style tracks over chord types and degrees not in the measured cells; root-fixed notes by themselves over chords not on C; every guitar rule | Tables only partly measured (one batch, section 10) | Unresolved | `arp-render` a converted style phrase over a chord type or degree not listed in section 10 | `Player::playStyle`, `Player::playStyleGroup`, `src/style_tables.cpp` |
-| KD2 | A chord change while style notes sound does not re-pitch or stop them (the `rule … RETRIGGER` field is read but unused) | Style tracks only | Not implemented | Unresolved | Change the chord mid-note on a style phrase | `Player::playStyle` |
-| KD3 | Chord recognition (for chord filters and style tracks) uses the plugin's own interval table; unusual voicings may be named differently | Chord filters with partial masks, style tracks | Own design | Unresolved, to measure | Hold an unusual voicing on a style phrase | `Player::detectChord` |
-| KD4 | Walkers have no octave ceiling: octaves plus the full Octave Range are walked | Walker tracks with many octaves and a large positive Octave Range; the reference may limit the span (to measure) | the owner's rule: no limit beyond parameter ranges | Deliberate | `octaves 4` phrase with Octave Range +3 | `Player::playEvent`, walker branch |
+| KD1 | Style tracks (R25): root-transposed notes written on C major 7 follow the measured cells of tables 0 to 4 (section 10) and, where a cell was not measured, root plus chord-tone rules; root-fixed voices follow the rule measured on three chords, a note by itself on a C chord follows the measured cells, and a note by itself over another root follows the chord-tone voicing, which matches 76 of 126 measured notes; the guitar rules (T 2), tables 5 to 10 and sources other than C major 7 are not measured | Root-transposed style tracks over chord types and degrees not in the measured cells; root-fixed notes by themselves over chords not on C; every guitar rule | Tables only partly measured (one batch, section 10) | Unresolved | `arp-render` a converted style phrase over a chord type or degree not listed in section 10 | `Block::play_style`, `Block::play_style_group`, `arp-core/src/style_tables.rs` |
+| KD2 | A chord change while style notes sound does not re-pitch or stop them (the `rule … RETRIGGER` field is read but unused) | Style tracks only | Not implemented | Unresolved | Change the chord mid-note on a style phrase | `Block::play_style` |
+| KD3 | Chord recognition (for chord filters and style tracks) uses the plugin's own interval table; unusual voicings may be named differently | Chord filters with partial masks, style tracks | Own design | Unresolved, to measure | Hold an unusual voicing on a style phrase | `State::detect_chord` |
+| KD4 | Walkers have no octave ceiling: octaves plus the full Octave Range are walked | Walker tracks with many octaves and a large positive Octave Range; the reference may limit the span (to measure) | the owner's rule: no limit beyond parameter ranges | Deliberate | `octaves 4` phrase with Octave Range +3 | `Block::play_event`, walker branch |
 | KD5 | A key-count remapping field in the instrument's arp files (unused by every factory file) has no equivalent | None in factory content | No data uses it | Deliberate | The converter's report lists any file that sets it | `performance-converter`, `perfconv/arp.py` |
-| KD6 | In hosts without `oscairn.beat`, Sync Quantize with the transport stopped aligns to the instance's own clock, not a shared grid (in Oscairn it uses the host's free-running beat) | Other hosts only: parts started together on a stopped transport may differ by up to one grid step | Such hosts give no shared beat while stopped | Deliberate | `tests/test_plugin.cpp`, free-beat case with the plain host | `Plugin::process` (free beat), `Player::startPhrase` |
-| KD9 | Pushed phrases take over a block after the main thread parses them, not at the event's sample | All pushes | Parsing must not run unbounded on the audio thread | Deliberate | `tests/test_plugin.cpp`, push case | `Plugin::sysex`, `Plugin::mainThread` |
-| KD10 | SysEx other than the push message is dropped, not passed on | Any SysEx on the note input | Keeps private messages inside the plugin | Deliberate | Send any SysEx through | `Plugin::sysex` |
+| KD6 | In hosts without `oscairn.beat`, Sync Quantize with the transport stopped aligns to the instance's own clock, not a shared grid (in Oscairn it uses the host's free-running beat) | Other hosts only: parts started together on a stopped transport may differ by up to one grid step | Such hosts give no shared beat while stopped | Deliberate | `plugin/tests/plugin.rs`, free-beat case with the plain host | `Audio::process` (free beat), `Block::start_phrase` |
+| KD9 | Pushed phrases take over a block after the main thread parses them, not at the event's sample | All pushes | Parsing must not run unbounded on the audio thread | Deliberate | `plugin/tests/plugin.rs`, push case | `Input::sysex`, `Plugin::on_main_thread` |
+| KD10 | SysEx other than the push message is dropped, not passed on | Any SysEx on the note input | Keeps private messages inside the plugin | Deliberate | Send any SysEx through | `Input::sysex` |
 | KD11 | Literal-note and fallback events of user arps recorded on the instrument are not converted | User arps made with the instrument's recording (none in the owner's set) | No sample files to verify their layout | Unresolved | Convert such a file; the report names it | `perfconv/arp.py` |
 | KD12 | A 4-byte controller record in 18 factory arps is skipped | Those 18 phrases | Meaning unknown | Unresolved | Converter report (`event B2 skipped`) | `perfconv/arp.py` |
-| KD13 | Random walkers and random phrases play a different random sequence | Every `random` track (`cr`, `cr_hi`, `q50`); timing matches, keys cannot | The plugin's own seeded generator, so renders repeat exactly | Deliberate | `cr_hi` probe | `Player::nextRandom` |
+| KD13 | Random walkers and random phrases play a different random sequence | Every `random` track (`cr`, `cr_hi`, `q50`); timing matches, keys cannot | The plugin's own seeded generator, so renders repeat exactly | Deliberate | `cr_hi` probe | `State::next_random` |
 | KD18 | The reference applies a Part's Note Limits (and Note Shift) to what its arpeggio plays: every Part's arpeggio hears every key. In Oscairn a part's zones filter the keys before the plugin | Performances with arpeggio Parts split by note limits: two parts limited to 0–79 and 80–127 play one walk over all four held keys, each sounding its own range (`sync2`, `sync2_off`) | Oscairn's part input filters keys | Handled by the converter: with an arpeggio, the limits and Note Shift go on the note wire after the arpeggiator and the part's input keeps only the velocity limits (velocity limits after the arpeggio are not measured). Whether Oscairn filters on that wire as at a part's input is not verified | Two parts with arps and split note limits, keys in both ranges | `performance-converter`, `perfconv/performance.py` |
-| KD19 | `bounce2`: the reference leaves out the phrase's first event (`p0-1`) on every pass; the engine plays it | a reference phrase (`bounce2`), both passes | Unknown (one probe) | Unresolved | `bounce2` probe | `Player::playEvent` (bounce2) |
+| KD19 | `bounce2`: the reference leaves out the phrase's first event (`p0-1`) on every pass; the engine plays it | a reference phrase (`bounce2`), both passes | Unknown (one probe) | Unresolved | `bounce2` probe | `Block::play_event` (bounce2) |
 | KD20 | `bounce`: three notes start 12–14 ms earlier in the reference, and last as much longer, than the engine plays them | a reference phrase at 1.30, 2.06 and 4.30 s of `bounce` | Unknown: possibly the analysis (overlapping notes of neighbouring keys) | Unresolved | `bounce` probe | — |
-| KD21 | Chord Source Harmony plays on the host's chord (`oscairn.harmony`) instead of the held keys; the reference has no such setting | Only with Chord Source set to Harmony; off by default and in converted Performances | An extension for Oscairn (decision 10) | Deliberate | `tests/test_player.cpp`, `chord_source_harmony_…` | `Player::chordKeys`, `Player::setHarmony` |
+| KD21 | Chord Source Harmony plays on the host's chord (`oscairn.harmony`) instead of the held keys; the reference has no such setting | Only with Chord Source set to Harmony; off by default and in converted Performances | An extension for Oscairn (decision 10) | Deliberate | `arp-core/tests/player.rs`, `chord_source_harmony_…` | `State::chord_keys`, `Block::set_harmony` |
 
 ## 10. Measurement results
 
@@ -557,7 +557,7 @@ over a held chord on the phrase's own root. Each phrase was played over 3 to 17 
 minor, minor 6, minor 7, minor 7 flat 5, minor major 7, diminished, diminished 7, 7, 7 sus 4, 7 flat 5, 7 (9), sus 4); events with
 no other event within 70 ticks were paired with the one note the reference played for them, and each source degree's change
 (played key minus source key, in semitones, taken modulo 12 so the octave the result range puts it in does not matter) was taken
-per rule, chord type and degree where the events agreed (70 % and above). The cells are in `src/style_tables.cpp`: 336,
+per rule, chord type and degree where the events agreed (70 % and above). The cells are in `arp-core/src/style_tables.rs`: 336,
 namely 17 + 135 + 46 + 3 + 9 for root transposition tables 0 to 4 and 72 + 54 for root fixed tables 0 and 2 (the guitar rules
 gave 23 more that are not used: their notes land in other registers).
 

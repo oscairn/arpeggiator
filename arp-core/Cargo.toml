@@ -1,0 +1,11 @@
+[package]
+name = "arp-core"
+description = "The arpeggiator's phrase format and player: no_std, and no allocation while playing"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true

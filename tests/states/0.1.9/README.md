@@ -11,4 +11,4 @@ The build came from the published release oscairn-v0.1.9, whose macOS arm64 plug
 
 The states hold parameters only: no phrases and no assets.
 
-These files were saved by loading this build into a small test host, loading the matching 0.1.8 state into it and saving the state it then held (so the build wrote every byte). The parameters read back as set, and the tests in `tests/test_plugin.cpp` (the `saved_states` test) open each file with the current build.
+These files were saved by loading this build into a small test host, loading the matching 0.1.8 state into it and saving the state it then held (so the build wrote every byte). The parameters read back as set, and `plugin/tests/states.rs` opens each file with the current build.

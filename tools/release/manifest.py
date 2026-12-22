@@ -6,8 +6,7 @@
 <tag> is this repo's release tag, oscairn-vX.Y.Z (upstream v* tags exist, hence the
 prefix; until the packages schema adopts it, source.tag stays the real tag name).
 The version comes from the tag and must equal the version the plugin itself reports
-in its clap_plugin_descriptor_t (version.py) and the CMake project version. The
-builds rows come from every <NAME>-<platform>.clap found in <distdir>.
+in its descriptor (version.py). The builds rows come from every <NAME>-<platform>.clap found in <distdir>.
 """
 import datetime
 import json
@@ -18,7 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from release_conf import REPO, conf, sha256
-from version import descriptor
+from version import clap_version, descriptor, oscairn_clap_commit
 
 PLATFORMS = {'linux-arm64', 'linux-x86_64', 'macos-arm64', 'macos-x86_64', 'windows-x86_64'}
 
@@ -26,13 +25,6 @@ PLATFORMS = {'linux-arm64', 'linux-x86_64', 'macos-arm64', 'macos-x86_64', 'wind
 def git(*args):
     return subprocess.run(('git', '-C', REPO) + args, capture_output=True, text=True,
                           check=True).stdout.strip()
-
-
-def clap_version():
-    text = open(os.path.join(REPO, conf()['CLAP_VERSION_FILE']), encoding='utf-8').read()
-    v = {k: re.search(rf'#define CLAP_VERSION_{k} (\d+)', text).group(1)
-         for k in ('MAJOR', 'MINOR', 'REVISION')}
-    return f"{v['MAJOR']}.{v['MINOR']}.{v['REVISION']}"
 
 
 def main():
@@ -51,10 +43,6 @@ def main():
     if plugin['version'] != version:
         sys.exit(f"manifest.py: tag {tag} says {version} but the plugin "
                  f"({c['PLUGIN_VERSION_FILE']}) reports {plugin['version']}")
-    cmake = re.search(r'project\(\w+ VERSION ([0-9]+\.[0-9]+\.[0-9]+)',
-                      open(os.path.join(REPO, 'CMakeLists.txt'), encoding='utf-8').read()).group(1)
-    if cmake != version:
-        sys.exit(f'manifest.py: tag says {version} but CMakeLists.txt says {cmake}')
 
     builds = []
     for name in sorted(os.listdir(dist)):
@@ -81,7 +69,6 @@ def main():
     revision = git('rev-parse', 'HEAD')
     if not re.fullmatch(r'[0-9a-f]{40}', revision):
         sys.exit(f'manifest.py: HEAD is not a full commit hash: {revision!r}')
-    oscairn_clap = json.load(open(os.path.join(REPO, c['OSCAIRN_CLAP_UPSTREAM']), encoding='utf-8'))['commit']
 
     plugin_row = {'format': 'clap', 'id': plugin['id'], 'version': plugin['version'],
                   'name': plugin['name'], 'kind': c['PLUGIN_KIND']}
@@ -106,7 +93,7 @@ def main():
         'license': c['LICENSE'],
         'licenseFiles': license_files,
         'clap': clap_version(),
-        'oscairnClap': oscairn_clap,
+        'oscairnClap': oscairn_clap_commit(),
     }
     with open(out, 'w', encoding='utf-8') as f:
         json.dump(manifest, f, indent=2)

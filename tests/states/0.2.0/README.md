@@ -8,4 +8,4 @@ Each file is the plugin's CLAP state as 0.2.0 saves it (the 0.1.9 states with pa
 | `swing-octave.state` | Swing 30, Octave Range 1 |
 | `hold-direct.state` | Hold On, Key Mode Direct, Trigger Toggle |
 
-The states hold parameters only: no phrases and no assets. The tests in `tests/test_plugin.cpp` (the `saved_states` test) open each file with the current build.
+The states hold parameters only: no phrases and no assets. `plugin/tests/states.rs` opens each file with the current build.
