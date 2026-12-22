@@ -7,7 +7,7 @@ mod common;
 
 use common::*;
 
-const VERSIONS: [&str; 5] = ["0.1.3", "0.1.4", "0.1.8", "0.1.9", "0.2.0"];
+const VERSIONS: [&str; 6] = ["0.1.3", "0.1.4", "0.1.8", "0.1.9", "0.2.0", "0.2.3"];
 const STATES: [(&str, &[(u32, f64)]); 3] = [
     ("default", &[]),
     ("swing-octave", &[(11, 30.0), (14, 1.0)]), // Swing 30, Octave Range 1
