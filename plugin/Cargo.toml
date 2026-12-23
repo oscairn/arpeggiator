@@ -2,7 +2,7 @@
 name = "oscairn-arpeggiator"
 description = "Phrase-based arpeggiator, a CLAP note effect"
 # the plugin's version, as its descriptor says it
-version = "0.3.1"
+version = "0.3.2"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
