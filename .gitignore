@@ -4,3 +4,9 @@ build*/
 __pycache__/
 /target
 /dist
+
+# Local agent tooling
+/.claude/
+/.trail/
+/AGENTS.md
+/opencode.json
