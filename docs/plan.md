@@ -6,7 +6,7 @@ playback rules, the milestones and the known differences, is [doc/plan.md](../do
 
 ## 1. Status
 
-Version 0.3.0. Which build of the arpeggiator the 2026-11-17 conversion run used is not recorded in the inputs:
+Version 0.3.3. Which build of the arpeggiator the 2026-11-17 conversion run used is not recorded in the inputs:
 unverified. Implementation language: Rust since 0.3.0, C++ before. Everything in Oscairn's plugin set is to end up in Rust: the engines port after their coverage work, and new effect types are written in Rust from the start.
 
 ## 2. Supported
@@ -58,7 +58,7 @@ Only in the personal library (not in the stock set):
 
 | Gap | Performances (personal) | Parts (personal) | Changes the sound | Status |
 |---|---|---|---|---|
-| Arpeggio Gate Time Rate Offset (dropped: not converted yet) | 3 | - | yes | open |
+| Arpeggio Gate Time Rate Offset (dropped: not converted yet) | 3 | - | yes | carried (folded into each part and each scene's sums); not recounted |
 
 ## 4. Port to Rust
 
