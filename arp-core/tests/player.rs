@@ -622,9 +622,10 @@ fn relative_and_fallback_sources() {
     assert_eq!(played(&ph, defaults(), &[on(0, 62)], 480), [69, 30, 62]);
 }
 
-/// A style track written for C major 7 with one rule for its three zones, playing `keys` at `spacing` ticks.
-fn style_phrase(rule: &str, keys: &[u8], spacing: usize) -> Phrase {
-    let mut body = String::from("track\n  select style\n  style 0 2\n");
+/// A style track written for a source chord `(root, chord_type)` with one rule for its three zones, playing `keys` at
+/// `spacing` ticks.
+fn style_phrase_for(root: u8, chord_type: u8, rule: &str, keys: &[u8], spacing: usize) -> Phrase {
+    let mut body = format!("track\n  select style\n  style {root} {chord_type}\n");
     for zone in ["low", "mid", "high"] {
         body += &format!("  rule {zone} {rule}\n");
     }
@@ -632,6 +633,11 @@ fn style_phrase(rule: &str, keys: &[u8], spacing: usize) -> Phrase {
         body += &format!("  note {} k{key} v80 g10\n", i * spacing);
     }
     phrase(&(body + "end\n"), 480)
+}
+
+/// A style track written for C major 7 with one rule for its three zones, playing `keys` at `spacing` ticks.
+fn style_phrase(rule: &str, keys: &[u8], spacing: usize) -> Phrase {
+    style_phrase_for(0, 2, rule, keys, spacing)
 }
 
 #[test]
@@ -646,9 +652,14 @@ fn style_tracks_move_source_chords_to_the_held_chord() {
 }
 
 const MAJOR: &[u8] = &[60, 64, 67];
+const MAJOR_7: &[u8] = &[60, 64, 67, 71];
+const AUGMENTED: &[u8] = &[60, 64, 68];
 const MINOR: &[u8] = &[60, 63, 67];
 const MINOR_7: &[u8] = &[60, 63, 67, 70];
+const MINOR_7_B5: &[u8] = &[60, 63, 66, 70];
+const DIMINISHED: &[u8] = &[60, 63, 66];
 const DOMINANT_7: &[u8] = &[60, 64, 67, 70];
+const SUS4: &[u8] = &[60, 65, 67];
 
 #[test]
 fn root_transposed_style_notes_follow_the_measured_tables() {
@@ -658,6 +669,50 @@ fn root_transposed_style_notes_follow_the_measured_tables() {
     assert_eq!(played(&ph, defaults(), &chord(MINOR), 200), [63, 72]);
     assert_eq!(played(&ph, defaults(), &chord(MINOR_7), 200), [63, 70]);
     assert_eq!(played(&ph, defaults(), &chord(DOMINANT_7), 200), [64, 70]);
+}
+
+#[test]
+fn root_transposed_style_notes_follow_non_maj7_sources_and_table_6() {
+    // Table 1, source C minor (8): degree 3 (Eb) moves +1 on major/maj7/aug/7 and +2 on sus4; degree 7 (G) moves +1
+    // on aug and -1 on m7b5/dim.
+    let min_t1 = style_phrase_for(0, 8, "0 1 0 6 0 127 1", &[63, 67], 100);
+    assert_eq!(played(&min_t1, defaults(), &chord(MAJOR), 200), [64, 67]);
+    assert_eq!(played(&min_t1, defaults(), &chord(AUGMENTED), 200), [64, 68]);
+    assert_eq!(played(&min_t1, defaults(), &chord(MINOR_7_B5), 200), [63, 66]);
+    assert_eq!(played(&min_t1, defaults(), &chord(SUS4), 200), [65, 67]);
+
+    // Table 1, source C minor 7 (10): degree 10 (Bb) moves +2 on major/minor/dim/sus4, +1 on maj7, -2 on aug, 0 on
+    // m7/7. Held-out root F (+5 semitones): F major 7 moves Bb (70) -> F+10+1 = 76 (E).
+    let m7_t1 = style_phrase_for(0, 10, "0 1 0 6 0 127 1", &[63, 70], 100);
+    assert_eq!(played(&m7_t1, defaults(), &chord(MAJOR), 200), [64, 72]);
+    assert_eq!(played(&m7_t1, defaults(), &chord(MAJOR_7), 200), [64, 71]);
+    assert_eq!(played(&m7_t1, defaults(), &chord(AUGMENTED), 200), [64, 68]);
+    assert_eq!(played(&m7_t1, defaults(), &chord(DOMINANT_7), 200), [64, 70]);
+    assert_eq!(played(&m7_t1, defaults(), &chord(&[65, 69, 72, 76]), 200), [69, 76]);
+
+    // Table 2, source C major (0) and C minor (8): degree 0 (root) moves to the 7th on 7th chords (-1 on maj7, -2 on
+    // m7/m7b5/7) and stays 0 on triads.
+    let maj_t2 = style_phrase_for(0, 0, "0 2 0 6 0 127 1", &[60, 64, 67], 100);
+    assert_eq!(played(&maj_t2, defaults(), &chord(MAJOR), 300), [60, 64, 67]);
+    assert_eq!(played(&maj_t2, defaults(), &chord(MAJOR_7), 300), [59, 64, 67]);
+    assert_eq!(played(&maj_t2, defaults(), &chord(MINOR_7), 300), [58, 63, 67]);
+    assert_eq!(played(&maj_t2, defaults(), &chord(DOMINANT_7), 300), [58, 64, 67]);
+
+    // Table 2, source C minor 7 (10): degree 10 moves +2 on aug (unlike table 1's -2), degree 8 moves -1 on aug.
+    let m7_t2 = style_phrase_for(0, 10, "0 2 0 6 0 127 1", &[68, 70], 100);
+    assert_eq!(played(&m7_t2, defaults(), &chord(AUGMENTED), 200), [67, 72]);
+
+    // Table 2, source C minor 7 (11) (14): degree 5 (F) moves +2 on major/minor/7/sus4, +3 on aug, +1 on m7b5/dim.
+    let m711_t2 = style_phrase_for(0, 14, "0 2 0 6 0 127 1", &[65], 100);
+    assert_eq!(played(&m711_t2, defaults(), &chord(MAJOR), 100), [67]);
+    assert_eq!(played(&m711_t2, defaults(), &chord(AUGMENTED), 100), [68]);
+    assert_eq!(played(&m711_t2, defaults(), &chord(DIMINISHED), 100), [66]);
+
+    // Table 6, source C major 7 (2): degree 4 stays 0 on sus4 (unlike table 1's +1), degree 9 moves -1 on minor/m7/dim.
+    let maj7_t6 = style_phrase_for(0, 2, "0 6 0 6 0 127 1", &[64, 69], 100);
+    assert_eq!(played(&maj7_t6, defaults(), &chord(SUS4), 200), [64, 69]);
+    assert_eq!(played(&maj7_t6, defaults(), &chord(MINOR), 200), [63, 68]);
+    assert_eq!(played(&maj7_t6, defaults(), &chord(MINOR_7), 200), [63, 68]);
 }
 
 #[test]
