@@ -1475,7 +1475,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             let alone = notes.len() == 1 && style_rule(track, voice.key).table == 2;
             if alone && track.style_type == 2 && root == usize::from(track.style_root) {
                 let degree = (i32::from(voice.key) - root as i32).rem_euclid(12);
-                by = style_change(Kind::RootFixed, 2, kind, degree).unwrap_or(by);
+                by = style_change(Kind::RootFixed, 2, 2, kind, degree).unwrap_or(by);
             }
             self.play_style(track, at, *voice, Some(i32::from(voice.key) + by));
         }
@@ -1498,10 +1498,10 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             let kind = if state.chord.kind == NO_CHORD { BASS_ALONE } else { state.chord.kind };
             let root = if rule.bass { state.chord.bass } else { state.chord.root };
             let degree = (written - style_root).rem_euclid(12);
-            // Root-transposed notes written on C major 7 follow the measured tables where there is a measured cell.
-            // Otherwise the tones of the source chord move to the matching tones of the held chord.
-            let measured = if rule.transpose == 0 && track.style_type == 2 {
-                style_change(Kind::RootTransposed, rule.table, kind, degree)
+            // Root-transposed notes follow the measured tables where there is a measured cell. Otherwise the tones of
+            // the source chord move to the matching tones of the held chord.
+            let measured = if rule.transpose == 0 {
+                style_change(Kind::RootTransposed, rule.table, track.style_type, kind, degree)
             } else {
                 None
             };

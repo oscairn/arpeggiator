@@ -22,7 +22,7 @@ sections 1.2, 9 and 10.
 | Area | Played today | Not yet |
 |---|---|---|
 | Phrases | chord-relative, walker, template and absolute notes; controller and pitch-bend lanes; patterns per held-key count | - |
-| Style tracks | root-fixed voices on the measured rule; root fixed with table 0 as written; root-transposed notes by measured cells (tables 0 to 4, up to 17 chord types, source C major 7) | the cells not measured, tables 5 to 10, the guitar rules, other source chords (approximated, KD1) |
+| Style tracks | root-fixed voices on the measured rule; root fixed with table 0 as written; root-transposed notes by measured cells (688 cells: tables 0 to 4 and 6 across source types major, maj7, minor, m7 and m7(11), up to 17 chord types) | the cells not measured, tables 5 and 7 to 10, the guitar rules, other source chord types (approximated, KD1) |
 | Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator); scene arpeggio select (Slot per scene); the Common offsets, folded into each part | - |
 
 ## 3. Coverage
@@ -73,5 +73,5 @@ A port counts as done when all of these hold: the test suite and the cost gates 
 
 ## 5. Next
 
-1. Style tracks: the cells and tables still unmeasured (tables 5 to 10, the guitar rules, other source chords, degrees 3, 6, 7 and 8 of table 1), KD1 (575 Performances approximated before the measurement above).
+1. Style tracks: the cells and tables still unmeasured (tables 5 and 7 to 10, the guitar rules, other source chord types, unmeasured degrees of the partial tables), KD1 (575 Performances approximated before the measurements above).
 2. The open milestones of [doc/plan.md](../doc/plan.md), section 7: the host operation `phrase.import-midi` and the phrase editor operations (with Oscairn).
