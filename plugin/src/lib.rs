@@ -4,7 +4,9 @@
 mod audio;
 mod ext;
 mod host;
+mod json;
 mod main_thread;
+mod models;
 mod params;
 mod plugin;
 

@@ -3,7 +3,10 @@
 //! built file named by ARP_CLAP.
 #![allow(dead_code)] // each test uses a part
 
-use oscairn_clap_sys::{clap_sys, ids, oscairn_asset_ref, oscairn_host_assets, oscairn_plugin_asset_dependencies};
+use oscairn_clap_sys::{
+    clap_sys, ids, oscairn_asset_ref, oscairn_host_assets, oscairn_item, oscairn_plugin_asset_dependencies,
+    oscairn_plugin_item_choice,
+};
 use oscairn_clap_sys::{oscairn_event_beat, oscairn_event_harmony, OSCAIRN_EVENT_BEAT, OSCAIRN_EVENT_HARMONY};
 
 use clap_sys::entry::clap_plugin_entry;
@@ -91,6 +94,8 @@ pub struct Offers {
     pub harmony: bool,
     /// An asset store (oscairn.assets); `Some(None)`: with nothing in it, else with this file for every asset.
     pub assets: Option<Option<PathBuf>>,
+    /// Installed model items `(id, sha256, path)` offered through `oscairn.assets/draft-5`.
+    pub items: Vec<(String, String, PathBuf)>,
 }
 
 pub struct Host {
@@ -117,17 +122,63 @@ const NO_ASSETS: oscairn_host_assets = oscairn_host_assets {
 unsafe extern "C" fn host_extension(host: *const clap_host, id: *const c_char) -> *const c_void {
     static LOG: clap_host_log = clap_host_log { log: Some(host_log) };
     static REGISTRY: clap_host_event_registry = clap_host_event_registry { query: Some(host_query) };
-    static ASSETS: oscairn_host_assets = oscairn_host_assets { resolve: Some(host_resolve), ..NO_ASSETS };
+    static ASSETS: oscairn_host_assets = oscairn_host_assets {
+        resolve: Some(host_resolve),
+        item_count: Some(host_item_count),
+        item_get: Some(host_item_get),
+        ..NO_ASSETS
+    };
     let id = unsafe { CStr::from_ptr(id) };
+    let offers = &unsafe { Host::of(host) }.offers;
     if id == CLAP_EXT_LOG {
         ptr::from_ref(&LOG).cast()
     } else if id == CLAP_EXT_EVENT_REGISTRY {
         ptr::from_ref(&REGISTRY).cast()
-    } else if id == ids::OSCAIRN_EXT_ASSETS_DRAFT_3 && unsafe { Host::of(host) }.offers.assets.is_some() {
+    } else if (id == ids::OSCAIRN_EXT_ASSETS || id == ids::OSCAIRN_EXT_ASSETS_DRAFT_3)
+        && (offers.assets.is_some() || !offers.items.is_empty())
+    {
         ptr::from_ref(&ASSETS).cast()
     } else {
         ptr::null()
     }
+}
+
+unsafe extern "C" fn host_item_count(host: *const clap_host, format: *const c_char, _version: u32) -> u32 {
+    if format.is_null() {
+        return 0;
+    }
+    if unsafe { CStr::from_ptr(format) }.to_str() != Ok("org.oscairn.arpeggiator.model") {
+        return 0;
+    }
+    unsafe { Host::of(host) }.offers.items.len() as u32
+}
+
+unsafe extern "C" fn host_item_get(host: *const clap_host, index: u32, out: *mut oscairn_item) -> bool {
+    let Some((id, sha256, path)) = unsafe { Host::of(host) }.offers.items.get(index as usize) else {
+        return false;
+    };
+    if out.is_null() {
+        return false;
+    }
+    let item = make_item("org.oscairn.arpeggiator.model", 1, id, sha256, path);
+    unsafe { out.write(item) };
+    true
+}
+
+pub fn make_item(item_type: &str, version: u32, id: &str, sha256: &str, path: &std::path::Path) -> oscairn_item {
+    let copy = |dst: &mut [c_char], src: &[u8]| {
+        let len = src.len().min(dst.len().saturating_sub(1));
+        for (to, &from) in dst.iter_mut().zip(&src[..len]) {
+            *to = from as c_char;
+        }
+        dst[len] = 0;
+    };
+    let mut item = oscairn_item { version, ..oscairn_item::default() };
+    copy(&mut item.type_, item_type.as_bytes());
+    copy(&mut item.id, id.as_bytes());
+    copy(&mut item.sha256, sha256.as_bytes());
+    copy(&mut item.path, path.to_string_lossy().as_bytes());
+    item
 }
 
 unsafe extern "C" fn host_log(host: *const clap_host, _: i32, message: *const c_char) {
@@ -563,6 +614,36 @@ impl Instance {
         let assets = assets.collect();
         assert!(!unsafe { table.optional.unwrap()(self.plugin, count) });
         assets
+    }
+
+    pub fn set_item(&self, picker: &str, item_type: &str, item: Option<&oscairn_item>) -> Result<(), String> {
+        let table: &oscairn_plugin_item_choice = self.extension(ids::OSCAIRN_EXT_ITEM_CHOICE).unwrap();
+        let picker = CString::new(picker).unwrap();
+        let item_type = CString::new(item_type).unwrap();
+        let mut msg = [0 as c_char; 512];
+        let ok = unsafe {
+            table.set_item.unwrap()(
+                self.plugin,
+                picker.as_ptr(),
+                item_type.as_ptr(),
+                item.map_or(ptr::null(), ptr::from_ref),
+                msg.as_mut_ptr(),
+                msg.len() as u32,
+            )
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(text(&msg))
+        }
+    }
+
+    pub fn get_item(&self, picker: &str) -> Option<(String, String)> {
+        let table: &oscairn_plugin_item_choice = self.extension(ids::OSCAIRN_EXT_ITEM_CHOICE).unwrap();
+        let picker = CString::new(picker).unwrap();
+        let (mut id, mut sha) = ([0 as c_char; 65], [0 as c_char; 65]);
+        let ok = unsafe { table.get_item.unwrap()(self.plugin, picker.as_ptr(), id.as_mut_ptr(), sha.as_mut_ptr()) };
+        ok.then(|| (text(&id), text(&sha)))
     }
 
     /// One process call. `events` come as the host sends them, their times set.

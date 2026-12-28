@@ -6,10 +6,12 @@
 //! block's input in frame order, sends output to a [`Sink`] and is closed with [`Block::end`].
 
 use crate::fixed::FixedVec;
+use crate::model::ArpModel;
 use crate::phrase::{
     Event, EventKind, Keys, Phrase, Select, Source, StyleRule, Track, ANY_COUNT, MAX_EVENTS, MAX_TEMPLATE, MAX_TRACKS,
 };
 use crate::style_tables::{style_change, Kind};
+use alloc::boxed::Box;
 use core::ops::Deref;
 
 pub const SLOTS: usize = 8;
@@ -842,6 +844,7 @@ impl State {
 #[derive(Clone)]
 pub struct Player<P> {
     slots: [Option<P>; SLOTS],
+    model: Option<Box<ArpModel>>,
     normal: Schedule,
     accents: Schedule,
     state: State,
@@ -857,10 +860,22 @@ impl<P: Deref<Target = Phrase>> Player<P> {
     pub fn new() -> Self {
         Self {
             slots: [const { None }; SLOTS],
+            model: None,
             normal: Schedule::default(),
             accents: Schedule::default(),
             state: State::default(),
         }
+    }
+
+    /// Replaces the active arpeggiator model (style transposition tables and guitar voicings) and returns the previous
+    /// one. `None` uses the built-in default model.
+    pub fn set_model(&mut self, model: Option<Box<ArpModel>>) -> Option<Box<ArpModel>> {
+        core::mem::replace(&mut self.model, model)
+    }
+
+    /// The active custom model, or `None` when using the built-in default.
+    pub fn model(&self) -> Option<&ArpModel> {
+        self.model.as_deref()
     }
 
     /// Puts a phrase in a slot (0..7) and returns the one it replaces. A running pass keeps its position: resetting it
@@ -904,8 +919,8 @@ impl<P: Deref<Target = Phrase>> Player<P> {
 
     /// Opens a block of `frames` frames. Its input goes in frame order, then [`Block::end`].
     pub fn begin<'a, S: Sink>(&'a mut self, clock: &Clock, frames: u32, sink: &'a mut S) -> Block<'a, P, S> {
-        let Self { slots, normal, accents, state } = self;
-        let mut block = Block { slots, normal, accents, state, sink };
+        let Self { slots, model, normal, accents, state } = self;
+        let mut block = Block { slots, model: model.as_deref(), normal, accents, state, sink };
         let ppq = block.ppq();
         let state = &mut *block.state;
         state.block_frames = frames;
@@ -930,6 +945,7 @@ impl<P: Deref<Target = Phrase>> Player<P> {
 #[must_use = "a block is finished with `end`"]
 pub struct Block<'a, P, S> {
     slots: &'a [Option<P>; SLOTS],
+    model: Option<&'a ArpModel>,
     normal: &'a mut Schedule,
     accents: &'a mut Schedule,
     state: &'a mut State,
@@ -1565,9 +1581,30 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             let alone = notes.len() == 1 && style_rule(track, voice.key).table == 2;
             if alone && track.style_type == 2 && root == usize::from(track.style_root) {
                 let degree = (i32::from(voice.key) - root as i32).rem_euclid(12);
-                by = style_change(Kind::RootFixed, 2, 2, kind, degree).unwrap_or(by);
+                by = self.style_change(Kind::RootFixed, 2, 2, kind, degree).unwrap_or(by);
             }
             self.play_style(track_index, track, at, *voice, Some(i32::from(voice.key) + by));
+        }
+    }
+
+    fn style_change(&self, kind: Kind, table: u8, source: u8, chord_type: usize, degree: i32) -> Option<i32> {
+        match self.model {
+            Some(model) => model.style_change(kind as u8, table, source, chord_type, degree),
+            None => style_change(kind, table, source, chord_type, degree),
+        }
+    }
+
+    fn guitar_pitch(&self, written: i32, root: usize, kind: usize) -> Option<i32> {
+        if let Some(model) = self.model {
+            let shape = CHORD_SHAPES[kind];
+            let third = tone_of(shape, &[4, 3, 5]).unwrap_or(4);
+            let fifth = tone_of(shape, &[7, 6, 8]).unwrap_or(7);
+            let seventh = tone_of(shape, &[11, 10, 9]);
+            model.guitar.pitch(written, root, kind, third, fifth, seventh)
+        } else if (48..=95).contains(&written) {
+            Some(guitar_pitch(written, root, kind))
+        } else {
+            None
         }
     }
 
@@ -1576,9 +1613,6 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         let state = &*self.state;
         let rule = style_rule(track, source_key);
         let written = i32::from(source_key);
-        if rule.transpose == 2 && !(48..=95).contains(&written) {
-            return None;
-        }
         let kind = if state.chord.kind == NO_CHORD { BASS_ALONE } else { state.chord.kind };
         let root = if rule.bass { state.chord.bass } else { state.chord.root };
         let style_root = i32::from(track.style_root);
@@ -1600,17 +1634,17 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
                 let mut by = if up <= down { up } else { -down };
                 if rule.table == 2 && track.style_type == 2 && root == usize::from(track.style_root) {
                     let degree = (written - style_root).rem_euclid(12);
-                    by = style_change(Kind::RootFixed, 2, 2, kind, degree).unwrap_or(by);
+                    by = self.style_change(Kind::RootFixed, 2, 2, kind, degree).unwrap_or(by);
                 }
                 written + by
             }
         } else if rule.transpose == 2 {
-            guitar_pitch(written, root, kind)
+            self.guitar_pitch(written, root, kind)?
         } else {
             let degree = (written - style_root).rem_euclid(12);
             // Root-transposed notes follow the measured tables where there is a measured cell. Otherwise the tones of
             // the source chord move to the matching tones of the held chord.
-            let measured = style_change(Kind::RootTransposed, rule.table, track.style_type, kind, degree);
+            let measured = self.style_change(Kind::RootTransposed, rule.table, track.style_type, kind, degree);
             let change = measured.unwrap_or_else(|| {
                 let from =
                     CHORD_SHAPES[if usize::from(track.style_type) < NO_CHORD { track.style_type.into() } else { 2 }];
@@ -1900,4 +1934,27 @@ struct StyleNote {
 /// just past 0 reads as 0, and tick 0 would play again forever.
 fn just_past(tick: f64) -> f64 {
     tick.next_up().max(f64::MIN_POSITIVE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::GuitarVoicing;
+
+    #[test]
+    fn data_driven_guitar_voicing_matches_builtin_exhaustively() {
+        let voicing = GuitarVoicing::built_in();
+        for root in 0..12 {
+            for (kind, &shape) in CHORD_SHAPES.iter().enumerate() {
+                let third = tone_of(shape, &[4, 3, 5]).unwrap_or(4);
+                let fifth = tone_of(shape, &[7, 6, 8]).unwrap_or(7);
+                let seventh = tone_of(shape, &[11, 10, 9]);
+                for written in 0..=127 {
+                    let expected = (48..=95).contains(&written).then(|| guitar_pitch(written, root, kind));
+                    let actual = voicing.pitch(written, root, kind, third, fifth, seventh);
+                    assert_eq!(actual, expected, "mismatch at root={root} kind={kind} written={written}");
+                }
+            }
+        }
+    }
 }

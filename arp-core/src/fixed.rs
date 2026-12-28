@@ -66,3 +66,11 @@ impl<T, const N: usize> DerefMut for FixedVec<T, N> {
         &mut self.items[..self.len]
     }
 }
+
+impl<T: PartialEq, const N: usize> PartialEq for FixedVec<T, N> {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl<T: Eq, const N: usize> Eq for FixedVec<T, N> {}

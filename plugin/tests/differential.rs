@@ -173,7 +173,8 @@ struct Song {
 /// Runs a case and writes down everything the host sees of it.
 fn run(case: u32, record: &mut String) {
     let r = &mut Random(case.wrapping_mul(0x9E37_79B9) | 1);
-    let offers = Offers { beat: r.one_in(3), harmony: r.one_in(3), assets: r.one_in(8).then_some(None) };
+    let offers =
+        Offers { beat: r.one_in(3), harmony: r.one_in(3), assets: r.one_in(8).then_some(None), ..Offers::default() };
     let instance = Instance::new(offers.clone());
     let ranges: Vec<(u32, i32, i32)> =
         instance.infos().iter().map(|i| (i.id, i.min_value as i32, i.max_value as i32)).collect();

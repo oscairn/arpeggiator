@@ -94,6 +94,15 @@ impl Audio {
                 replaced = true;
             }
         }
+        if plugin.model.retired.is_empty() && !plugin.model.pending.is_empty() {
+            if let Some(model) = plugin.model.pending.swap(None) {
+                if let Some(old) = self.player.set_model(Some(model)) {
+                    let none = plugin.model.retired.swap(Some(old));
+                    debug_assert!(none.is_none());
+                    replaced = true;
+                }
+            }
+        }
         if replaced {
             plugin.host.request_callback();
         }
