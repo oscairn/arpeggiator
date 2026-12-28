@@ -547,3 +547,105 @@ fn event_times_stay_inside_the_block_and_in_order() {
     p.process(&mut out, 256, None, &mut [on(65, 4).at(256)]);
     assert_eq!(out.bad, 0);
 }
+
+#[test]
+fn model_item_choice_overrides_style_and_guitar_and_round_trips_state() {
+    let dir = std::env::temp_dir().join(format!("arp-model-test-{}", std::process::id()));
+    let item_dir = dir.join("Custom Arranger.oarp-model");
+    std::fs::create_dir_all(&item_dir).unwrap();
+    let model_path = item_dir.join("model.json");
+    let sha = "a".repeat(64);
+    let custom_json = r#"{
+      "format": "org.oscairn.arpeggiator.model",
+      "version": 1,
+      "info": { "id": "com.example.custom", "name": "Custom Arranger" },
+      "style_cells": [[0, 3, 2, 8, 4, 7]],
+      "guitar": {
+        "key_range": [48, 72],
+        "bass_midi": [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47],
+        "root_shape": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "shapes": [[[0, 0, 0], [2, 0, 0], [0, 12, 0], [1, 12, 0], [2, 12, 0], [1, 0, 0]]],
+        "overrides": [[0, 0, [5, 7, 12, 16, 19, 4]]]
+      }
+    }"#;
+    std::fs::write(&model_path, custom_json).unwrap();
+
+    // Phrase with two tracks: track 0 root-transposed (table 3, src maj7, k64), track 1 guitar (T 2, k48).
+    let style_and_guitar = "oscairn-phrase 1\nlength 480\ntrack\n  select style\n  style 0 2\n  \
+        rule low 0 3 0 6 0 127 1\n  rule mid 0 3 0 6 0 127 1\n  rule high 0 3 0 6 0 127 1\n  \
+        note 0 k64 v100 g60\nend\ntrack\n  select style\n  style 0 0\n  \
+        rule low 2 0 0 6 0 127 1\n  rule mid 2 0 0 6 0 127 1\n  rule high 2 0 0 6 0 127 1\n  \
+        note 240 k48 v100 g60\nend\n";
+
+    let play_chords = |p: &Instance| -> (Vec<i16>, Vec<i16>) {
+        // C minor (60, 63, 67): tests style_cells (track 0 at tick 0 -> 64 + change).
+        let minor = p.run(&[(0, on(60, 1)), (0, on(63, 2)), (0, on(67, 3))], 6000, 256).ons();
+        p.reset();
+        // C major (60, 64, 67): tests guitar (track 1 at tick 240 -> 12000 frames).
+        let major = p.run(&[(0, on(60, 1)), (0, on(64, 2)), (0, on(67, 3))], 18000, 256).ons();
+        p.reset();
+        (minor, major)
+    };
+
+    let offers =
+        Offers { items: vec![("com.example.custom".into(), sha.clone(), model_path.clone())], ..Offers::default() };
+    let p = playing(style_and_guitar, offers.clone());
+    assert_eq!(p.get_item("model"), Some((String::new(), String::new())));
+    assert_eq!(p.get_item("other"), None);
+
+    // Built-in: C minor k64 -> 63 (-1); C major k64 -> 64, k48 -> 48.
+    let (builtin_min, builtin_maj) = play_chords(&p);
+    assert_eq!(builtin_min[0], 63);
+    assert_eq!(builtin_maj, vec![64, 48]);
+
+    // Select custom model via oscairn.item-choice/draft-1.
+    let item = make_item("org.oscairn.arpeggiator.model", 1, "com.example.custom", &sha, &model_path);
+    p.set_item("model", "org.oscairn.arpeggiator.model", Some(&item)).unwrap();
+    assert_eq!(p.get_item("model"), Some(("com.example.custom".into(), sha.clone())));
+
+    // Custom: C minor k64 -> 64 + 7 = 71; C major k48 -> bass(36) + override[0](5) = 41.
+    let (custom_min, custom_maj) = play_chords(&p);
+    assert_eq!(custom_min[0], 71);
+    assert_eq!(custom_maj[1], 41);
+
+    // State round-trip preserves the model choice and loads it via oscairn.assets/draft-5.
+    let saved = p.save();
+    assert!(saved.contains(&format!("model com.example.custom {sha}\n")));
+
+    let restored = Instance::new(offers);
+    assert!(restored.load(&saved));
+    restored.main_thread();
+    assert_eq!(restored.get_item("model"), Some(("com.example.custom".into(), sha.clone())));
+    let (restored_min, restored_maj) = play_chords(&restored);
+    assert_eq!(restored_min[0], 71);
+    assert_eq!(restored_maj[1], 41);
+
+    // Missing model in host falls back safely to built-in default while preserving the reference on save.
+    let no_items = Instance::new(Offers::default());
+    assert!(no_items.load(&saved));
+    no_items.main_thread();
+    assert_eq!(no_items.get_item("model"), Some(("com.example.custom".into(), sha.clone())));
+    let (fb_min, fb_maj) = play_chords(&no_items);
+    assert_eq!(fb_min[0], 63);
+    assert_eq!(fb_maj, vec![64, 48]);
+    assert!(no_items.save().contains(&format!("model com.example.custom {sha}\n")));
+
+    // Invalid item-choice calls are rejected without changing the active model.
+    assert!(p.set_item("wrong", "org.oscairn.arpeggiator.model", None).is_err());
+    assert!(p.set_item("model", "org.oscairn.other", None).is_err());
+    let bad_ver = make_item("org.oscairn.arpeggiator.model", 2, "com.example.custom", &sha, &model_path);
+    assert!(p.set_item("model", "org.oscairn.arpeggiator.model", Some(&bad_ver)).is_err());
+    let wrong_id = make_item("org.oscairn.arpeggiator.model", 1, "com.example.other", &sha, &model_path);
+    assert!(p.set_item("model", "org.oscairn.arpeggiator.model", Some(&wrong_id)).is_err());
+    assert_eq!(p.get_item("model"), Some(("com.example.custom".into(), sha)));
+
+    // Resetting to null restores built-in default and omits `model` line in state.
+    p.set_item("model", "org.oscairn.arpeggiator.model", None).unwrap();
+    assert_eq!(p.get_item("model"), Some((String::new(), String::new())));
+    assert!(!p.save().contains("model "));
+    let (reset_min, reset_maj) = play_chords(&p);
+    assert_eq!(reset_min[0], 63);
+    assert_eq!(reset_maj, vec![64, 48]);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -11,6 +11,7 @@ extern crate alloc;
 
 mod fixed;
 pub mod midi_import;
+pub mod model;
 pub mod phrase;
 pub mod player;
 pub mod record;

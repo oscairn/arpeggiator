@@ -60,12 +60,17 @@ fn processing_never_allocates() {
          note 0 k64 v100 g30\nend\ntrack\n  accent\n  note 0 p0 v100 g30\nend\ntrack\n{controllers}end\n"
     );
     let p = playing(&busy, Offers { beat: true, harmony: true, ..Offers::default() });
+    let yamaha_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Models/yamaha/Yamaha Montage.oarp-model/model.json");
+    let yamaha_item = make_item("org.oscairn.arpeggiator.model", 1, "org.oscairn.arpeggiator.yamaha", "", &yamaha_path);
     let mut out = Output::default();
     let mut total = 0;
     for block in 0..2000u32 {
-        // The main thread's part, not counted: new phrases, and the replaced ones freed.
+        // The main thread's part, not counted: new phrases, model swaps, and the replaced ones freed.
         if block % 100 == 50 {
             assert!(p.load(state(if block % 200 == 50 { UP } else { &busy })));
+            let item = (block % 200 == 50).then_some(&yamaha_item);
+            p.set_item("model", "org.oscairn.arpeggiator.model", item).unwrap();
         }
         if block % 100 == 60 {
             p.main_thread();

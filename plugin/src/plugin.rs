@@ -10,6 +10,7 @@ use crate::ext;
 use crate::host::Host;
 use crate::main_thread::Main;
 use crate::params::Values;
+use arp_core::model::ArpModel;
 use arp_core::phrase::Phrase;
 use arp_core::player::SLOTS;
 use arp_core::record::Recorder;
@@ -23,14 +24,19 @@ use std::ffi::{c_char, c_void, CStr};
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, AtomicU8, AtomicUsize, Ordering};
 
-/// A phrase handed from one thread to another, or none.
-#[derive(Default)]
-pub struct HandOver(AtomicPtr<Phrase>);
+/// A boxed value handed from one thread to another, or none.
+pub struct HandOver<T>(AtomicPtr<T>);
 
-impl HandOver {
-    /// Hands `phrase` over and returns the one still waiting.
-    pub fn swap(&self, phrase: Option<Box<Phrase>>) -> Option<Box<Phrase>> {
-        let old = self.0.swap(phrase.map_or(ptr::null_mut(), Box::into_raw), Ordering::AcqRel);
+impl<T> Default for HandOver<T> {
+    fn default() -> Self {
+        Self(AtomicPtr::new(ptr::null_mut()))
+    }
+}
+
+impl<T> HandOver<T> {
+    /// Hands `value` over and returns the one still waiting.
+    pub fn swap(&self, value: Option<Box<T>>) -> Option<Box<T>> {
+        let old = self.0.swap(value.map_or(ptr::null_mut(), Box::into_raw), Ordering::AcqRel);
         // SAFETY: a pointer in here came from `into_raw` above, and the swap took it out.
         (!old.is_null()).then(|| unsafe { Box::from_raw(old) })
     }
@@ -40,7 +46,7 @@ impl HandOver {
     }
 }
 
-impl Drop for HandOver {
+impl<T> Drop for HandOver<T> {
     fn drop(&mut self) {
         self.swap(None);
     }
@@ -50,9 +56,18 @@ impl Drop for HandOver {
 #[derive(Default)]
 pub struct Slot {
     /// To the audio thread.
-    pub pending: HandOver,
+    pub pending: HandOver<Phrase>,
     /// To the main thread, to be freed.
-    pub retired: HandOver,
+    pub retired: HandOver<Phrase>,
+}
+
+/// The active arpeggiator model handed between the threads.
+#[derive(Default)]
+pub struct ModelSlot {
+    /// To the audio thread.
+    pub pending: HandOver<ArpModel>,
+    /// To the main thread, to be freed.
+    pub retired: HandOver<ArpModel>,
 }
 
 /// Record mode's state, which says whose the recorder is.
@@ -107,6 +122,7 @@ pub struct Plugin {
     pub host: Host,
     pub values: Values,
     pub slots: [Slot; SLOTS],
+    pub model: ModelSlot,
     pub inbox: Inbox,
     /// One of [`recording`].
     pub recording: AtomicU8,
@@ -141,6 +157,7 @@ impl Plugin {
             host: unsafe { Host::new(host) },
             values: Values::default(),
             slots: Default::default(),
+            model: ModelSlot::default(),
             inbox: Inbox {
                 text: UnsafeCell::new(vec![0; INBOX_SIZE].into()),
                 slot: AtomicUsize::new(0),

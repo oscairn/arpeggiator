@@ -1608,3 +1608,62 @@ fn root_transposed_style_notes_follow_tables_3_4_7_8_10_and_dom7_sources() {
     assert_eq!(run_table(3, 2, 64, &[60, 63, 67]), 63);
     assert_eq!(run_table(3, 2, 64, &[60, 64, 67]), 64);
 }
+
+#[test]
+fn custom_model_overrides_style_tables_and_guitar_voicing() {
+    use arp_core::model::{ArpModel, GuitarOverride, GuitarSlot};
+    use arp_core::FixedVec;
+
+    // 1. Style table override: table 3, src maj7 (2), chord minor (8), degree 4 (E=64) -> built-in is -1 (63),
+    // custom model sets +5 (69).
+    let style_ph = phrase(
+        "track\n  select style\n  style 0 2\n  rule low 0 3 0 6 0 127 1\n  \
+         rule mid 0 3 0 6 0 127 1\n  rule high 0 3 0 6 0 127 1\n  note 0 k64 v100 g60\nend\n",
+        480,
+    );
+    let mut custom = ArpModel::built_in();
+    let key = ArpModel::pack_style_key(0, 3, 2, 8, 4).unwrap();
+    custom.cells = FixedVec::from_slice(&[(key, 5)]);
+
+    // 2. Guitar voicing override: custom baritone bass (C2 = 36), tighter key range 48..=72, custom shape & override.
+    custom.guitar.key_low = 48;
+    custom.guitar.key_high = 72;
+    custom.guitar.bass_midi = [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47];
+    custom.guitar.root_shape = [0; 12];
+    custom.guitar.shapes = FixedVec::from_slice(&[[
+        GuitarSlot::fixed(0),
+        GuitarSlot::fifth(0),
+        GuitarSlot::fixed(12),
+        GuitarSlot::third(12),
+        GuitarSlot::fifth(12),
+        GuitarSlot::third(0),
+    ]]);
+    custom.guitar.overrides = FixedVec::from_slice(&[GuitarOverride::new(0, 0, [2, 9, 14, 18, 21, 6]).unwrap()]);
+
+    let run_with_model = |ph: &Phrase, model: Option<Box<ArpModel>>, chord: &[u8]| -> Vec<u8> {
+        let mut p = player(ph, defaults());
+        p.set_model(model);
+        let mut c = Collect::default();
+        let mut b = p.begin(&Clock::default(), 5000, &mut c);
+        for (i, &k) in chord.iter().enumerate() {
+            b.key_on(0, 0, k, 100, i as i32);
+        }
+        b.end();
+        on_keys(&c.events)
+    };
+
+    // Built-in vs custom style table:
+    assert_eq!(run_with_model(&style_ph, None, &[60, 63, 67]), vec![63]);
+    assert_eq!(run_with_model(&style_ph, Some(Box::new(custom.clone())), &[60, 63, 67]), vec![69]);
+
+    // Guitar phrase: k48 (pc=0, slot 0) and k80 (outside custom key_high=72, inside built-in 48..=95).
+    let guitar_ph = phrase(
+        "track\n  select style\n  style 0 0\n  rule low 2 0 0 6 0 127 1\n  \
+         rule mid 2 0 0 6 0 127 1\n  rule high 2 0 0 6 0 127 1\n  note 0 k48 v100 g60\n  note 0 k80 v100 g60\nend\n",
+        480,
+    );
+    // Built-in on C major: k48 -> 48, k80 (pc=8 -> slot 2 + 1 = 60+1=61) -> both sound.
+    assert_eq!(run_with_model(&guitar_ph, None, &[60, 64, 67]), vec![48, 61]);
+    // Custom on C major: k48 -> bass(36) + override[0](2) = 38; k80 > key_high(72) -> muted!
+    assert_eq!(run_with_model(&guitar_ph, Some(Box::new(custom)), &[60, 64, 67]), vec![38]);
+}

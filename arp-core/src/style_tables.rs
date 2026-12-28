@@ -7,7 +7,7 @@
 /// `((((kind * 11 + table) * 35 + source type) * 35 + chord type) * 12 + degree, semitones)`, kind 0 root
 /// transposition, 1 root fixed. Sorted by key; cells not listed were not measured.
 #[rustfmt::skip]
-const CELLS: [(u32, i8); 971] = [
+pub(crate) const CELLS: [(u32, i8); 971] = [
     (0, 0), (24, 0), (84, 0), (96, 0), (120, 0), (132, 0), (204, 0), (228, 0), (384, 0),
     (840, 0), (852, 0), (864, 0), (888, 0), (924, 0), (936, 0), (948, 0), (960, 0), (972, 0),
     (1020, 0), (1044, 0), (1056, 0), (1068, 0), (1080, 0), (1092, 0), (1104, 0), (1224, 0), (3456, 0),
@@ -126,16 +126,22 @@ pub(crate) enum Kind {
     RootFixed = 1,
 }
 
+/// Packs `(kind, table, source, chord_type, degree)` into the table's lookup key, or `None` if out of range.
+pub(crate) const fn pack_key(kind: u8, table: u8, source: u8, chord_type: u8, degree: u8) -> Option<u32> {
+    if kind > 1 || table >= 11 || source >= 35 || chord_type >= 35 || degree >= 12 {
+        return None;
+    }
+    Some(((((kind as u32 * 11 + table as u32) * 35 + source as u32) * 35 + chord_type as u32) * 12) + degree as u32)
+}
+
 /// The change for `degree` (0..11 semitones above the source root) of a note written on a source chord of type
 /// `source` under transposition table `table` (0..10) over a held chord of type `chord_type` (0..34,
 /// doc/phrase-format.md), if that cell was measured.
 pub(crate) fn style_change(kind: Kind, table: u8, source: u8, chord_type: usize, degree: i32) -> Option<i32> {
-    if source >= 35 {
-        return None;
-    }
-    let key = (((kind as usize * 11 + usize::from(table)) * 35 + usize::from(source)) * 35 + chord_type) * 12
-        + degree as usize;
-    let cell = CELLS.binary_search_by_key(&key, |c| c.0 as usize).ok()?;
+    let chord_type = u8::try_from(chord_type).ok()?;
+    let degree = u8::try_from(degree).ok()?;
+    let key = pack_key(kind as u8, table, source, chord_type, degree)?;
+    let cell = CELLS.binary_search_by_key(&key, |c| c.0).ok()?;
     Some(i32::from(CELLS[cell].1))
 }
 

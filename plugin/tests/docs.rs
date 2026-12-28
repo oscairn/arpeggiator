@@ -5,7 +5,7 @@
 
 mod common;
 
-use arp_core::{phrase, player, record};
+use arp_core::{model, phrase, player, record};
 use common::*;
 
 /// The cells of the table rows of a document in docs/, without backticks.
@@ -67,6 +67,9 @@ fn hidden_settings_agree() {
         ("phrase::NAME_SIZE", phrase::NAME_SIZE.to_string()),
         ("phrase::TAGS_SIZE", phrase::TAGS_SIZE.to_string()),
         ("phrase::ANY_COUNT", phrase::ANY_COUNT.to_string()),
+        ("model::MAX_STYLE_CELLS", model::MAX_STYLE_CELLS.to_string()),
+        ("model::MAX_GUITAR_SHAPES", model::MAX_GUITAR_SHAPES.to_string()),
+        ("model::MAX_GUITAR_OVERRIDES", model::MAX_GUITAR_OVERRIDES.to_string()),
     ];
     let mut rows = rows("models.md");
     rows.retain(|row| row[0].contains("::"));

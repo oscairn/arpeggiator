@@ -2,10 +2,13 @@
 //! The plugin's CLAP extensions. The host calls them with a plugin it created and has not destroyed, on the thread
 //! CLAP names, with pointers that are valid during the call: that is what each `SAFETY` below stands on.
 
-use crate::host::{copy_text, events};
+use crate::host::{copy_text, events, fixed_path, string};
+use crate::models;
 use crate::params::{index_of, PARAMS};
 use crate::plugin::Plugin;
-use oscairn_clap_sys::{clap_sys, ids, oscairn_asset_ref, oscairn_plugin_asset_dependencies};
+use oscairn_clap_sys::{
+    clap_sys, ids, oscairn_asset_ref, oscairn_item, oscairn_plugin_asset_dependencies, oscairn_plugin_item_choice,
+};
 
 use clap_sys::events::{clap_event_param_value, clap_input_events, clap_output_events};
 use clap_sys::ext::audio_ports::{clap_audio_port_info, clap_plugin_audio_ports, CLAP_EXT_AUDIO_PORTS};
@@ -34,6 +37,8 @@ pub fn find(id: &CStr) -> *const c_void {
         table(&PRESET_LOAD)
     } else if id == ids::OSCAIRN_EXT_ASSET_DEPENDENCIES {
         table(&ASSET_DEPENDENCIES)
+    } else if id == ids::OSCAIRN_EXT_ITEM_CHOICE {
+        table(&ITEM_CHOICE)
     } else {
         ptr::null()
     }
@@ -226,4 +231,116 @@ unsafe extern "C" fn asset(plugin: *const clap_plugin, index: u32, out: *mut osc
 unsafe extern "C" fn asset_optional(plugin: *const clap_plugin, index: u32) -> bool {
     // SAFETY: a live plugin.
     index < unsafe { asset_count(plugin) }
+}
+
+/// Model item picker (`oscairn.item-choice/draft-1`, RFC 0052): chooses an `org.oscairn.arpeggiator.model` item or
+/// `null` for the built-in default.
+static ITEM_CHOICE: oscairn_plugin_item_choice =
+    oscairn_plugin_item_choice { set_item: Some(item_set), get_item: Some(item_get) };
+
+unsafe extern "C" fn item_set(
+    plugin: *const clap_plugin,
+    picker: *const c_char,
+    item_type: *const c_char,
+    item: *const oscairn_item,
+    message: *mut c_char,
+    message_size: u32,
+) -> bool {
+    let report = |text: &str| {
+        if !message.is_null() && message_size > 0 {
+            // SAFETY: the host gave `message` with `message_size` bytes.
+            copy_text(unsafe { std::slice::from_raw_parts_mut(message, message_size as usize) }, text);
+        }
+    };
+    if plugin.is_null() || picker.is_null() || item_type.is_null() {
+        report("missing plugin, picker or item type");
+        return false;
+    }
+    // SAFETY: a live plugin and NUL-terminated C strings.
+    let (plugin, picker, item_type) =
+        unsafe { (Plugin::of(plugin), CStr::from_ptr(picker).to_str(), CStr::from_ptr(item_type).to_str()) };
+    if picker != Ok(models::PICKER) {
+        report("unknown picker");
+        return false;
+    }
+    if item_type != Ok(models::FORMAT) {
+        report("unsupported item type");
+        return false;
+    }
+    if item.is_null() {
+        plugin.set_model_entry(None);
+        plugin.host.mark_dirty();
+        return true;
+    }
+    // SAFETY: non-null `item` is valid during the call.
+    let item = unsafe { &*item };
+    if item.type_[0] != 0 && string(&item.type_) != models::FORMAT {
+        let why = format!("model item type does not match {}", models::FORMAT);
+        plugin.host.warn(&why);
+        report(&why);
+        return false;
+    }
+    if item.version > models::VERSION {
+        let why =
+            format!("unsupported model version {}: this arpeggiator reads version {}", item.version, models::VERSION);
+        plugin.host.warn(&why);
+        report(&why);
+        return false;
+    }
+    let id = string(&item.id);
+    if id.is_empty() || models::is_built_in(&id) || !models::valid_id(&id) {
+        let why = "invalid model item id";
+        plugin.host.warn(why);
+        report(why);
+        return false;
+    }
+    let sha256 = string(&item.sha256);
+    if !sha256.is_empty() && !models::valid_sha256(&sha256) {
+        let why = "invalid model item sha256";
+        plugin.host.warn(why);
+        report(why);
+        return false;
+    }
+    let path = fixed_path(&item.path);
+    if path.as_os_str().is_empty() {
+        let why = "empty model item path";
+        plugin.host.warn(why);
+        report(why);
+        return false;
+    }
+    match models::read_item(&path, &id, &sha256) {
+        Ok(entry) => {
+            plugin.set_model_entry(Some(entry));
+            plugin.host.mark_dirty();
+            true
+        }
+        Err(why) => {
+            plugin.host.warn(&why);
+            report(&why);
+            false
+        }
+    }
+}
+
+unsafe extern "C" fn item_get(
+    plugin: *const clap_plugin,
+    picker: *const c_char,
+    id_out: *mut c_char,
+    sha256_out: *mut c_char,
+) -> bool {
+    if plugin.is_null() || picker.is_null() || id_out.is_null() || sha256_out.is_null() {
+        return false;
+    }
+    // SAFETY: a live plugin and NUL-terminated picker string.
+    let (plugin, picker) = unsafe { (Plugin::of(plugin), CStr::from_ptr(picker).to_str()) };
+    if picker != Ok(models::PICKER) {
+        return false;
+    }
+    let (id, sha256) = plugin.chosen_model();
+    // SAFETY: the host provides 65-byte buffers for id and sha256 (oscairn.item-choice/draft-1).
+    unsafe {
+        copy_text(std::slice::from_raw_parts_mut(id_out, 65), &id);
+        copy_text(std::slice::from_raw_parts_mut(sha256_out, 65), &sha256);
+    }
+    true
 }

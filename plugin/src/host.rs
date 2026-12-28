@@ -3,15 +3,17 @@
 
 use arp_core::player::{Output, OutputKind, Sink};
 use oscairn_clap_sys::clap_sys;
-use oscairn_clap_sys::{ids, oscairn_asset_ref, oscairn_host_assets};
+use oscairn_clap_sys::{ids, oscairn_asset_ref, oscairn_host_assets, oscairn_item, OSCAIRN_ITEMS_MAX};
 
 use clap_sys::events::*;
 use clap_sys::ext::event_registry::{clap_host_event_registry, CLAP_EXT_EVENT_REGISTRY};
 use clap_sys::ext::log::{clap_host_log, CLAP_EXT_LOG, CLAP_LOG_WARNING};
+use clap_sys::ext::state::{clap_host_state, CLAP_EXT_STATE};
 use clap_sys::host::clap_host;
 use std::ffi::{c_char, CStr, CString};
 use std::marker::PhantomData;
 use std::mem;
+use std::path::PathBuf;
 
 /// The host, or null: then it offers nothing.
 #[derive(Clone, Copy)]
@@ -51,6 +53,16 @@ impl Host {
         }
     }
 
+    /// Tells the host that the plugin's state changed (e.g. a new model item was selected).
+    pub fn mark_dirty(&self) {
+        // SAFETY: the extension's type is its id's.
+        unsafe {
+            if let Some(mark) = self.extension::<clap_host_state>(CLAP_EXT_STATE).and_then(|s| s.mark_dirty) {
+                mark(self.0);
+            }
+        }
+    }
+
     /// The host's number for an event space, if it has the space.
     pub fn event_space(&self, name: &CStr) -> Option<u16> {
         let mut space = u16::MAX;
@@ -64,11 +76,14 @@ impl Host {
     /// The file of an asset; the host may fill in the reference's hash. The error says why there is none.
     pub fn resolve(&self, asset: &mut oscairn_asset_ref) -> Result<String, String> {
         let (mut path, mut message) = ([0; 4096], [0; 512]);
-        // SAFETY: draft 3 has `resolve` as `oscairn_host_assets` does; the buffers are as long as the host is told.
+        // SAFETY: drafts 3, 4 and 5 share `resolve` at the same prefix of `oscairn_host_assets`; the buffers are as
+        // long as the host is told.
         let resolved = unsafe {
-            self.extension::<oscairn_host_assets>(ids::OSCAIRN_EXT_ASSETS_DRAFT_3)
-                .and_then(|assets| assets.resolve)
-                .ok_or("the host has no asset store")?(
+            let assets = self
+                .extension::<oscairn_host_assets>(ids::OSCAIRN_EXT_ASSETS)
+                .or_else(|| self.extension::<oscairn_host_assets>(ids::OSCAIRN_EXT_ASSETS_DRAFT_4))
+                .or_else(|| self.extension::<oscairn_host_assets>(ids::OSCAIRN_EXT_ASSETS_DRAFT_3));
+            assets.and_then(|assets| assets.resolve).ok_or("the host has no asset store")?(
                 self.0,
                 asset,
                 path.as_mut_ptr(),
@@ -82,6 +97,54 @@ impl Host {
         } else {
             Err(string(&message))
         }
+    }
+
+    /// Finds an installed library item of `format` (at most `version`) matching `id` (and preferring `sha256` when
+    /// given) via `oscairn.assets/draft-5`.
+    pub fn find_item(&self, format: &str, version: u32, id: &str, sha256: &str) -> Option<(String, String, PathBuf)> {
+        let format_c = CString::new(format).ok()?;
+        // SAFETY: `OSCAIRN_EXT_ASSETS` is draft 5, which has `item_count` and `item_get`.
+        let assets = unsafe { self.extension::<oscairn_host_assets>(ids::OSCAIRN_EXT_ASSETS) }?;
+        let (count_fn, get_fn) = (assets.item_count?, assets.item_get?);
+        let count = unsafe { count_fn(self.0, format_c.as_ptr(), version) }.min(OSCAIRN_ITEMS_MAX);
+        let mut fallback = None;
+        for index in 0..count {
+            let mut item = oscairn_item::default();
+            // SAFETY: `item` is a valid out-pointer for `item_get`.
+            if !unsafe { get_fn(self.0, index, &mut item) } {
+                continue;
+            }
+            let item_id = string(&item.id);
+            if item_id != id {
+                continue;
+            }
+            let item_sha = string(&item.sha256);
+            let path = fixed_path(&item.path);
+            if path.as_os_str().is_empty() {
+                continue;
+            }
+            if !sha256.is_empty() && item_sha == sha256 {
+                return Some((item_id, item_sha, path));
+            }
+            if fallback.is_none() {
+                fallback = Some((item_id, item_sha, path));
+            }
+        }
+        fallback
+    }
+}
+
+/// A filesystem path from a NUL-terminated buffer.
+pub fn fixed_path(buffer: &[c_char]) -> PathBuf {
+    let bytes: Vec<u8> = buffer.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(std::ffi::OsStr::from_bytes(&bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(&bytes).into_owned())
     }
 }
 

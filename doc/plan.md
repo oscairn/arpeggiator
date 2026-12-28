@@ -404,7 +404,11 @@ agrees with it except where noted:
   milestone M5 still open, with the editor operations. Whether both recorders are kept is the owner's call.
 - **`author` and `tags`** are in the format before version 1 is frozen.
 - **Style tracks (R25):** root-fixed voices follow a rule measured on three chords; root-transposed
-  voices follow measured cells of tables 0 to 4 and chord-tone rules for the rest (KD1).
+  voices follow measured cells of tables 0 to 4, 6 to 8 and 10 and chord-tone rules for the rest (KD1).
+  Both the style-transposition table cells and the guitar chord voicing shapes (`T 2`) are data-driven
+  through RFC 0052 model items (`org.oscairn.arpeggiator.model` / `.oarp-model`, picker `"model"` via
+  `oscairn.item-choice/draft-1`, documented in `docs/models.md`), shipping the measured Yamaha tables
+  as `Models/yamaha/Yamaha Montage.oarp-model/model.json` while keeping the built-in default fallback.
 
 ## 9. Known differences from the reference
 

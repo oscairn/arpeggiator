@@ -1,0 +1,16 @@
+{
+  "format": "oscairn.type",
+  "version": 1,
+  "id": "org.oscairn.arpeggiator.model",
+  "name": "Arpeggiator Model",
+  "plural": "Arpeggiator Models",
+  "recognize": {
+    "folder": ".oarp-model",
+    "document": "model.json",
+    "format": "org.oscairn.arpeggiator.model"
+  },
+  "storage": "managed",
+  "folder": "Items/org.oscairn.arpeggiator.model",
+  "identity": "id",
+  "fields": []
+}
