@@ -71,10 +71,10 @@ root-fixed voicing on three chords) are accepted as they stand, with more probes
 | R2 | A track's note list is its template notes (each either following the chord or absolute) followed by the held keys, optionally without the first held key; or only the held keys | Measured (template + held: `rnb3`) |
 | R3 | Held keys are listed by pitch (Sort) or in the order played (Thru); Direct passes the played keys through; Direct alone plays only the phrase's controllers | Sort, Thru and Direct Measured (`direct`); Sort+Direct: played keys and arp notes on the same keys cannot be told apart by the analysis (`sortdirect`) |
 | R4 | Template notes that follow the chord move with the lowest held key and snap their 2nd, 3rd/4th, 5th and 6th/7th degrees to the held chord's intervals | Measured on a major triad (`rnb3`); other chords to measure |
-| R5 | Twelve selection rules: by position (none, last or first when the list is shorter), bouncing and cycling positions, walkers up, down, up-down (ends once or twice) and random over 1–4 octaves, and style transposition of literal pitches | Measured: index, cycle, bounce (keys and order; three onsets off, KD20), bounce2 (all but its first note, KD19), walker up (1 and 2 octaves), up-down ends once (B) and twice (A, `updown_a`). Random: timing and the keys it picks from (the reference's random sequence is not reproduced, KD13). Down to measure |
+| R5 | Twelve selection rules: by position (none, last or first when the list is shorter), bouncing and cycling positions, walkers up, down, up-down (ends once or twice) and random over 1–4 octaves, and style transposition of literal pitches | Measured: index, cycle, bounce (keys and order; three onsets off, KD20), bounce2 (all but its first note, KD19), walker up (1 and 2 octaves), walker down (2 octaves, Octave Range 0, +1 and −1), up-down ends once (B) and twice (A, `updown_a`). Random: timing and the keys it picks from (the reference's random sequence is not reproduced, KD13) |
 | R6 | Position notes carry an octave shift of −4 … +3 | Measured (−1: `pf*_hi`) |
 | R7 | Octave Range moves the whole phrase one octave further on each repetition until the range is reached, then starts over; for walkers it widens the walked octaves | Walker Measured (+1, `oct_walk`); index phrase: matched notes agree in key and timing, short notes the analysis cannot separate remain (`oct_idx_hi`) |
-| R8 | Output Octave Shift moves every chord-relative note; absolute template notes stay | Measured for chord notes (−1, `outoct_hi`); absolute notes to measure |
+| R8 | Output Octave Shift moves every chord-relative note; absolute template notes stay | Measured for chord notes (−1, `outoct_hi`) and absolute template notes (0, +1 and −1 on a drum template phrase: chord note shifts, absolute note stays fixed) |
 | R9 | Velocity: the phrase's (Original) or the played key's (Thru), times Velocity Rate plus the slot offset; 0 becomes 1, above 127 becomes 127 | Measured: Original, Thru, rate 50 % (velocity judged where the probe can tell it, section 10) |
 | R10 | Gate: the phrase's gate times Gate Rate plus the slot offset; 0 becomes 1 | Measured: 50 % and 200 % (gate times) |
 | R11 | Unit Multiply scales event times and gates by 50, 66.7, 75, 100, 133.3, 150, 200, 266.7, 300 or 400 % | Measured: 66 % and 200 % |
@@ -85,13 +85,13 @@ root-fixed voicing on three chords) are accepted as they stand, with more probes
 | R16 | Note and velocity limits decide which keys feed the arp; with the arp on, keys outside the note limits do not sound, keys outside the velocity limits play as they are; Low above High selects the outer ranges | Measured, normal and inverted ranges (`notelim_inv`, `vellim_inv`) |
 | R17 | A played velocity at or above the Accent threshold adds the phrase's accent tracks, on top of the normal ones, for one pass, at the quantize grid if Accent Start Quantize is on; an accent started after the phrase leaves out the normal tracks' notes in its first quarter note | Measured: accent tracks add, below the threshold nothing changes (`house_acc`, `house_noacc`); started mid-phrase at four places, with and without start quantize (`house_late`, `acc_*`: every note matched); the quarter-note window is fitted (dropped up to 288 ticks after the start, kept from 485) |
 | R18 | Random SFX: a key release the arpeggio plays on through plays a random note from the phrase's SFX ranges at a random velocity in its range (or the key's velocity, with Key On Control), plus the velocity offset; the release that ends the arpeggio plays none | Measured: which releases sound one and when (`sfx_seq`, `sfx_nc`); the keys are random (KD13) |
-| R19 | Fixed SD/BD maps the phrase's kick and snare variants onto the kit's main kick (36) and snare (38), on Drum Parts | Measured: no effect on an FM-X Part (`sdbd_on`, `sdbd_off`), so the converter sets it only on Drum Parts; the mapping on a Drum Part is not measured (the probe is an FM sound) |
+| R19 | Fixed SD/BD maps the phrase's kick and snare variants onto the kit's main kick (36) and snare (38), on Drum Parts | Measured: no effect on an FM-X Part (`sdbd_on`, `sdbd_off`), active on Drum Parts (two drum phrases with kick/snare variants confirmed different with Fixed SD/BD on vs off); the converter sets it only on Drum Parts |
 | R20 | Phrase controllers (CC, pitch bend, pressure) play on their ticks while the track's held-count range is met and, for tracks with a chord filter, the held chord passes it | To measure |
 | R21 | Change Timing: a new slot starts immediately or at the next bar | Manual; to measure |
 | R22 | Sync Quantize: a starting arp waits for the next grid line so parts started together stay together | Manual; shared grid while stopped tested hosted in Oscairn; reference multi-part start measured in `b6` (section 10) |
 | R23 | Per-track randomize: notes in a key/velocity window get a random key and velocity offset | To measure |
 | R24 | Walker positions continue across loops; they restart with the arp | To measure |
-| R25 | Style tracks transpose literal pitches written for a source chord to the held chord, with per-range rules (root transposition or fixed, transposition table, bass, range folding) and a chord filter. Root-fixed voices starting together are voiced together: tones of the held chord in their own register, a chord of four or more tones without its root, every tone covered where there are voices enough, least motion, ties upward | Root-fixed (table 2) Measured on C, Dm7, G7 (`soul_*_2`) and, for a note by itself, on C chords (section 10); root fixed with table 0 plays the notes as written (measured); root-transposed: measured per table, source chord type, held chord type and degree for tables 0 to 4 and 6 across source types major, maj7, minor, m7 and m7(11) over up to 17 chord types (688 cells total), the rest approximate; guitar rules not measured |
+| R25 | Style tracks transpose literal pitches written for a source chord to the held chord, with per-range rules (root transposition or fixed, guitar voicing, transposition table, bass, range folding, mid-note chord retrigger) and a chord filter. Root-fixed voices starting together are voiced together: tones of the held chord in their own register, a chord of four or more tones without its root, every tone covered where there are voices enough, least motion, ties upward | Root-fixed (table 2) Measured on C, Dm7, G7 (`soul_*_2`) and, for a note by itself, on C chords (section 10); root fixed with table 0 plays the notes as written (measured); root-transposed: measured per table, source chord type, held chord type and degree for tables 0 to 4, 6 to 8 and 10 across source types major, add9, maj7, minor, m7, m7(9), m7(11) and 7 over up to 17 chord types (971 cells total; tables 5 and 9 are unused in factory phrases); guitar rules (`T 2`) measured across all 12 roots and 9 chord types (3-shape guitar chord voicing); mid-note chord retrigger measured on retrigger 1, 2 and 4 |
 
 R25 (about 30 % of factory tracks, mostly "_C"/genre arps) needs chord recognition and the note
 transposition tables; it lands as an approximation (milestone M4) and is measured separately.
@@ -413,8 +413,7 @@ reproduce, where in the code. Entries are added as measurements find them and re
 
 | # | What | Size and where | Cause | Status | Reproduce | Code |
 | --- | --- | --- | --- | --- | --- | --- |
-| KD1 | Style tracks (R25): root-transposed notes follow the measured cells of tables 0 to 4 and 6 across source types major, maj7, minor, m7 and m7(11) (section 10) and, where a cell was not measured, root plus chord-tone rules; root-fixed voices follow the rule measured on three chords, a note by itself on a C chord follows the measured cells, and a note by itself over another root follows the chord-tone voicing, which matches 76 of 126 measured notes; the guitar rules (T 2), tables 5 and 7 to 10, and other source chord types are not measured | Root-transposed style tracks over tables, source types, chord types or degrees not in the measured cells; root-fixed notes by themselves over chords not on C; every guitar rule | Tables only partly measured (two batches, section 10) | Unresolved | `arp-render` a converted style phrase over a table, source type, chord type or degree not listed in section 10 | `Block::play_style`, `Block::play_style_group`, `arp-core/src/style_tables.rs` |
-| KD2 | A chord change while style notes sound does not re-pitch or stop them (the `rule … RETRIGGER` field is read but unused) | Style tracks only | Not implemented | Unresolved | Change the chord mid-note on a style phrase | `Block::play_style` |
+| KD1 | Style tracks (R25): root-transposed notes follow the measured cells of tables 0 to 4, 6 to 8 and 10 across source types major, add9, maj7, minor, m7, m7(9), m7(11) and 7 (section 10; tables 5 and 9 are unused in factory phrases) and, where a cell was not measured, root plus chord-tone rules; guitar rules (`T 2`) follow the measured 3-shape guitar voicing across all 12 roots and 9 chord types; root-fixed voices follow the rule measured on three chords, a note by itself on a C chord follows the measured cells, and a note by itself over another root follows the chord-tone voicing, which matches 76 of 126 measured notes | Root-transposed style tracks over rare source types, chord types or degrees not in the 971 measured cells; root-fixed notes by themselves over chords not on C | Remaining rare source types/degrees not in factory pairable moments (section 10) | Unresolved | `arp-render` a converted style phrase over a source type, chord type or degree not listed in section 10 | `Block::play_style`, `Block::play_style_group`, `arp-core/src/style_tables.rs` |
 | KD3 | Chord recognition (for chord filters and style tracks) uses the plugin's own interval table; unusual voicings may be named differently | Chord filters with partial masks, style tracks | Own design | Unresolved, to measure | Hold an unusual voicing on a style phrase | `State::detect_chord` |
 | KD4 | Walkers have no octave ceiling: octaves plus the full Octave Range are walked | Walker tracks with many octaves and a large positive Octave Range; the reference may limit the span (to measure) | the owner's rule: no limit beyond parameter ranges | Deliberate | `octaves 4` phrase with Octave Range +3 | `Block::play_event`, walker branch |
 | KD5 | A key-count remapping field in the instrument's arp files (unused by every factory file) has no equivalent | None in factory content | No data uses it | Deliberate | The converter's report lists any file that sets it | `performance-converter`, `perfconv/arp.py` |
@@ -546,12 +545,11 @@ Reading the failures (other than the known differences above):
 - **Not measured:** Change Timing (switching slots needs a scene or Arp Select change the recorder
   cannot send) and Sync Quantize across parts in the reference: the two-part probe showed KD18
   instead (both parts' arpeggios start with the first key), so it needs parts on separate MIDI
-  channels or keys, which the recorder plays on one. Down walkers, the octave of absolute template
-  notes under Output Octave, and Fixed SD/BD on a Drum Part.
+  channels or keys, which the recorder plays on one.
 
-### R25 transposition tables (measured 2026-12-15 and 2026-12-27)
+### R25 transposition tables, guitar rules, retrigger and M3/M4 probes (measured 2026-12-15, 2026-12-27 and 2026-12-28)
 
-Two measurement campaigns recorded offline from the reference playing factory phrases whose style tracks use one rule over a held
+Three measurement campaigns recorded offline from the reference playing factory phrases whose style tracks use one rule over a held
 chord:
 
 1. **2026-12-15 (source C major 7):** 239 takes (plus a calibration take with the arpeggio off in each of 4 sessions: the seven
@@ -566,11 +564,26 @@ chord:
    transposed 5 semitones up. Moments with up to 5 distinct pitch classes isolated by 100 ticks were paired by least total
    modulo-12 change, keeping cells with at least 70 % agreement and |change| <= 4 (excluding one phrase whose bass track sat
    below the sine-probe floor). Zero cells disagreed with the 2026-12-15 batch.
+3. **2026-12-28 (tables 3, 4, 7, 8, 10, dom7/add9/m7(9) sources, guitar rules `T 2`, retrigger KD2, and M3/M4 probes):** 199 takes
+   across three batches (`b1`, `b2a`, `b2b`), each with a calibration take (seven keys played, seven keys back, onsets within 2 ms):
+   - **Remaining `T 0` tables and source chord types:** +283 new verified cells (zero disagreements with the earlier 688 cells),
+     bringing `arp-core/src/style_tables.rs` to **971 cells** covering tables 0–4, 6–8 and 10 across source chord types major (0),
+     maj7 (2), add9 (4), minor (8), m7 (10), m7(9) (13), m7(11) (14) and 7 (19). Tables 5 and 9 have 0 events in the factory library.
+   - **Guitar rules (`T 2`):** 5-string strum probed across all 12 roots (major triad) and 9 chord types on C (maj, maj7, aug, m,
+     m7, m7b5, dim, 7, sus4), revealing three guitar barre-chord shapes by root register: A-shape (`C..Eb`, bass `48..51`),
+     E-shape (`E..F#`, bass `40..42`), and G-shape (`G..B`, bass `43..47`), matching all 12 roots and 9 chord types.
+   - **Mid-note chord retrigger (`KD2`):** overlapping chord-change probes (`C maj -> F maj` with common tone held) on `retrigger`
+     1, 2 and 4 showed that notes whose target pitch stays the same continue uninterrupted, while notes whose target pitch changes
+     stop immediately and retrigger at the new pitch for the remaining gate (implemented in `Block::retrigger_style_notes`; KD2 removed).
+   - **M3/M4 verification:** Down walker (`1/16 Down Oct2`, Octave Range `0`, `+1`, `-1`) matches the player exactly; Output Octave
+     Shift (`0`, `+1`, `-1`) on a drum phrase with an absolute template note leaves the absolute note fixed while shifting chord notes;
+     Fixed SD/BD on Drum Parts confirmed active on two drum phrases with kick/snare variants.
 
-The combined table in `arp-core/src/style_tables.rs` holds **688 cells** keyed by `(kind, table, source type, chord type, degree)`:
-- Root transposed: table 0 (src major: 9, maj7: 17), table 1 (src major: 24, maj7: 135, minor: 27, m7: 45, m7(11): 36),
-  table 2 (src major: 27, maj7: 51, minor: 36, m7: 45, m7(11): 53), table 3 (src maj7: 3), table 4 (src maj7: 9, m7: 9),
-  table 6 (src maj7: 36).
+The combined table in `arp-core/src/style_tables.rs` holds **971 cells** keyed by `(kind, table, source type, chord type, degree)`:
+- Root transposed: table 0 (src major: 9, maj7: 17, minor: 6), table 1 (src major: 24, maj7: 135, minor: 27, m7: 45, m7(11): 36, 7: 28),
+  table 2 (src major: 27, maj7: 51, add9: 36, minor: 36, m7: 54, m7(11): 63, 7: 45), table 3 (src maj7: 36),
+  table 4 (src major: 18, maj7: 27, m7: 9, 7: 21), table 6 (src maj7: 36), table 7 (src m7(9): 16), table 8 (src minor: 16),
+  table 10 (src major: 15, maj7: 6, 7: 6).
 - Root fixed: table 0 (src maj7: 72), table 2 (src maj7: 54).
 - **Held-out verification (2026-12-27):** across 5 factory phrases on tables 1 and 2 with source types m7 and m7(11), transposed
   5 semitones up (not used to build the table), the engine matches the reference's pitch class for **341 of 341** covered notes
@@ -601,9 +614,7 @@ The combined table in `arp-core/src/style_tables.rs` holds **688 cells** keyed b
 - **Root fixed, table 2, a note by itself:** over chords on C the cells agree with root-transposed table 1 where both were measured (degrees 2, 4, 5,
   7, 11 measured here); over other roots the cells do not carry over (the engine's chord-tone voicing matches 76 of 126 notes, the cells 70),
   so they are used on the source's own root only.
-- **Not measured:** the guitar rules (T 2: the notes land in a guitar chord's register, not a shifted copy of the source), tables
-  5 and 7 to 10, source chord types other than major/maj7/minor/m7/m7(11), unmeasured degrees of the partial tables, and the
-  retrigger field.
+- **Not measured:** remaining rare source chord types and unmeasured degrees of the partial tables (KD1).
 
 ### Limits of rate and offset sums (measured 2026-12-15)
 

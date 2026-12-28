@@ -22,7 +22,7 @@ sections 1.2, 9 and 10.
 | Area | Played today | Not yet |
 |---|---|---|
 | Phrases | chord-relative, walker, template and absolute notes; controller and pitch-bend lanes; patterns per held-key count | - |
-| Style tracks | root-fixed voices on the measured rule; root fixed with table 0 as written; root-transposed notes by measured cells (688 cells: tables 0 to 4 and 6 across source types major, maj7, minor, m7 and m7(11), up to 17 chord types) | the cells not measured, tables 5 and 7 to 10, the guitar rules, other source chord types (approximated, KD1) |
+| Style tracks | root-fixed voices on the measured rule; root fixed with table 0 as written; root-transposed notes by measured cells (971 cells: tables 0 to 4, 6 to 8 and 10 across source types major, add9, maj7, minor, m7, m7(9), m7(11) and 7, up to 17 chord types; tables 5 and 9 are unused in factory phrases); guitar rules (`T 2`) by measured 3-shape guitar chord voicing; mid-note chord retrigger | remaining unmeasured source chord types and rare degrees (approximated, KD1) |
 | Performance level | the Performance-level arpeggio switch (Performance Arp Switch, one control on every part's arpeggiator); scene arpeggio select (Slot per scene); the Common offsets, folded into each part | - |
 
 ## 3. Coverage
@@ -73,5 +73,5 @@ A port counts as done when all of these hold: the test suite and the cost gates 
 
 ## 5. Next
 
-1. Style tracks: the cells and tables still unmeasured (tables 5 and 7 to 10, the guitar rules, other source chord types, unmeasured degrees of the partial tables), KD1 (575 Performances approximated before the measurements above).
+1. Style tracks: remaining rare unmeasured source chord types and degrees, KD1 (tables 0–4, 6–8, 10, guitar rules `T 2`, and mid-note chord retrigger are now measured and implemented; tables 5 and 9 are unused in factory phrases).
 2. The open milestones of [doc/plan.md](../doc/plan.md), section 7: the host operation `phrase.import-midi` and the phrase editor operations (with Oscairn).
