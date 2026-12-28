@@ -246,6 +246,15 @@ struct Held {
     down: bool,
 }
 
+/// Style-track origin of a sounding note, used to stop or retrigger it on a chord change.
+#[derive(Clone, Copy, Debug)]
+struct StyleOrigin {
+    track: u8,
+    source_key: u8,
+    velocity: u16,
+    retrigger: u8,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Sounding {
     key: u8,
@@ -256,6 +265,7 @@ struct Sounding {
     off_tick: f64,
     pass_through: bool,
     wait_pedal: bool,
+    style: Option<StyleOrigin>,
 }
 
 /// A phrase event at its quantized tick.
@@ -283,7 +293,7 @@ struct Walk {
     down: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Chord {
     root: usize,
     kind: usize,
@@ -517,6 +527,45 @@ fn sd_bd(key: i32) -> i32 {
     }
 }
 
+/// Guitar rule (`T 2`): maps a guitar-string source key (`48..=95`) to the held chord's voicing in the guitar's
+/// register (`40..=71`), measured across all 12 roots and 9 chord types on the reference.
+fn guitar_pitch(written: i32, root: usize, kind: usize) -> i32 {
+    let shape = CHORD_SHAPES[kind];
+    let third = tone_of(shape, &[4, 3, 5]).unwrap_or(4);
+    let fifth = tone_of(shape, &[7, 6, 8]).unwrap_or(7);
+    let seventh = tone_of(shape, &[11, 10, 9]);
+    let is_minor7 = third == 3 && fifth == 7 && seventh == Some(10);
+    let bass = if root < 4 { 48 + root as i32 } else { 36 + root as i32 };
+    let strings: [i32; 5] = match root {
+        0..=3 => {
+            let s1 = if root == 3 && fifth == 7 && third == 4 { 4 } else { fifth };
+            let s2 = if is_minor7 { 12 } else { seventh.unwrap_or(12) };
+            let s4 = if is_minor7 { 22 } else { 12 + fifth };
+            [bass, bass + s1, bass + s2, bass + 12 + third, bass + s4]
+        }
+        4..=6 => {
+            let s3 = if let Some(sv) = seventh { 12 + sv } else { 24 };
+            [bass, bass + 12, bass + 12 + fifth, bass + s3, bass + 24 + third]
+        }
+        _ => {
+            let s4 = if let Some(sv) = seventh { 12 + sv } else { 24 };
+            [bass, bass + 12, bass + 12 + third, bass + 12 + fifth, bass + s4]
+        }
+    };
+    let pc = written.rem_euclid(12);
+    if pc == 4 {
+        return bass + third;
+    }
+    let (idx, offset) = match pc {
+        0..=3 => (0, pc),
+        5..=6 => (1, pc - 5),
+        7..=8 => (2, pc - 7),
+        9..=10 => (3, pc - 9),
+        _ => (4, 0),
+    };
+    strings[idx] + offset
+}
+
 /// The style range of a track, at least an octave wide.
 fn style_range(track: &Track) -> (u8, u8) {
     let (low, high) = (track.style_low, track.style_high);
@@ -660,12 +709,13 @@ impl State {
         keys
     }
 
-    /// Root, type and bass of the chord keys, for style tracks and chord filters.
-    fn detect_chord(&mut self) {
+    /// Root, type and bass of the chord keys, for style tracks and chord filters. Returns true if the chord changed.
+    fn detect_chord(&mut self) -> bool {
+        let prev = self.chord;
         let keys = self.chord_keys();
         self.chord.kind = NO_CHORD;
         let Some(lowest) = keys.iter().map(|k| k.key).min() else {
-            return;
+            return self.chord != prev;
         };
         let classes = keys.iter().fold(0u32, |set, k| set | 1 << (k.key % 12));
         let bass = usize::from(lowest % 12);
@@ -675,9 +725,10 @@ impl State {
             let above = (classes >> root | classes << (12 - root)) & 0xFFF;
             if let Some(kind) = CHORD_SHAPES.iter().position(|&shape| u32::from(shape) == above) {
                 self.chord = Chord { root, kind, bass };
-                return;
+                return self.chord != prev;
             }
         }
+        self.chord != prev
     }
 
     fn chord_plays(&self, track: &Track) -> bool {
@@ -902,11 +953,14 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
     /// The settings from the last rendered frame on.
     pub fn set_settings(&mut self, settings: Settings) {
         let was_on = self.state.settings.on;
+        let prev_chord = self.state.chord;
         self.state.set_settings(settings);
         // The schedule must follow the phrase now: the old one would index the new phrase.
         self.update_schedule();
         if was_on && !settings.on {
             self.stop_arp(self.state.cursor_frame);
+        } else if self.state.chord != prev_chord {
+            self.retrigger_style_notes(self.state.cursor_frame);
         }
     }
 
@@ -1021,6 +1075,18 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
     /// Starts a note that ends at `off_tick`: a played key passed through (`Some` input id, -1 without one) or a note
     /// of the arpeggio.
     fn note_on(&mut self, at: Moment, key: u8, velocity: u16, off_tick: f64, played: Option<i32>) {
+        self.note_on_with_style(at, key, velocity, off_tick, played, None);
+    }
+
+    fn note_on_with_style(
+        &mut self,
+        at: Moment,
+        key: u8,
+        velocity: u16,
+        off_tick: f64,
+        played: Option<i32>,
+        style: Option<StyleOrigin>,
+    ) {
         let pass_through = played.is_some();
         let input_id = played.unwrap_or(-1);
         // A repeated key ends the note it is still sounding; a played key pressed again ends its earlier pass-through
@@ -1041,7 +1107,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             self.state.next_id += 1;
             let channel = at.channel;
             self.state.sounding[free] =
-                Some(Sounding { key, channel, id, input_id, off_tick, pass_through, wait_pedal: false });
+                Some(Sounding { key, channel, id, input_id, off_tick, pass_through, wait_pedal: false, style });
             self.state.sounding_end = self.state.sounding_end.max(free + 1);
         }
     }
@@ -1119,7 +1185,9 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             let order = state.harmony.len() as u32;
             state.harmony.push(Held { key, velocity: 100, channel: 0, order, down: true });
         }
-        state.detect_chord();
+        if state.detect_chord() {
+            self.retrigger_style_notes(frame);
+        }
     }
 
     /// A key pressed: `channel` 0..15, `key` 0..127, `input_id` its CLAP note id or -1.
@@ -1164,7 +1232,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         let order = self.state.order;
         self.state.order = order.wrapping_add(1);
         self.state.held.push(Held { key, velocity, channel, order, down: true });
-        self.state.detect_chord();
+        let chord_changed = self.state.detect_chord();
         let resume = settings.hold == HoldMode::SyncOff && self.state.running && settings.looped;
         if gesture_start {
             if resume {
@@ -1172,6 +1240,8 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             } else {
                 self.start_phrase(frame);
             }
+        } else if chord_changed {
+            self.retrigger_style_notes(frame);
         }
         let accented = settings.accent_threshold > 0 && i32::from(velocity) >= settings.accent_threshold;
         if phrase.has_accent && accented && self.state.accent == Accent::Off {
@@ -1225,8 +1295,11 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         if !state.settings.latches() && !pedal {
             state.held.retain(|h| h.order != order);
         }
-        state.detect_chord();
+        let chord_changed = state.detect_chord();
         self.stop_without_keys(frame);
+        if chord_changed {
+            self.retrigger_style_notes(frame);
+        }
         // Only a release the arpeggio plays on through sounds an SFX note: the release that ends it plays none
         // (measured: releases one by one sound two, the last none).
         if self.state.running && self.state.audible {
@@ -1260,8 +1333,11 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         let before = self.state.held.len();
         self.state.held.retain(|h| h.down || h.channel != channel);
         if self.state.held.len() != before {
-            self.state.detect_chord();
+            let chord_changed = self.state.detect_chord();
             self.stop_without_keys(frame);
+            if chord_changed {
+                self.retrigger_style_notes(frame);
+            }
         }
     }
 
@@ -1280,7 +1356,19 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         self.note_on(at, key as u8, velocity16(velocity) as u16, at.tick + f64::from(sfx.gate), None);
     }
 
-    fn send_note(&mut self, track: &Track, at: Moment, mut key: u8, velocity: u8, gate: u32) {
+    fn send_note(&mut self, track: &Track, at: Moment, key: u8, velocity: u8, gate: u32) {
+        self.send_note_with_style(track, at, key, velocity, gate, None);
+    }
+
+    fn send_note_with_style(
+        &mut self,
+        track: &Track,
+        at: Moment,
+        mut key: u8,
+        velocity: u8,
+        gate: u32,
+        style: Option<(u8, u8, u8)>,
+    ) {
         let state = &mut *self.state;
         if !state.audible {
             return;
@@ -1311,8 +1399,10 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
                 v += state.random_in(low, high);
             }
         }
+        let velocity = v.clamp(1, 65535) as u16;
         let gate = (f64::from(gate) * f64::from(gate_rate) / 100.0).clamp(1.0, f64::from((1u32 << 28) - 1));
-        self.note_on(at, key, v.clamp(1, 65535) as u16, at.tick + gate, None);
+        let origin = style.map(|(track, source_key, retrigger)| StyleOrigin { track, source_key, velocity, retrigger });
+        self.note_on_with_style(at, key, velocity, at.tick + gate, None, origin);
     }
 
     fn play_event(&mut self, track_index: usize, track: &Track, event: &Event, frame: u32, tick: f64) {
@@ -1327,7 +1417,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
                 if track.select != Select::Style {
                     self.play_note(track_index, track, at, source, velocity, gate);
                 } else if chord_plays {
-                    self.play_style(track, at, StyleNote { key: source.key(), velocity, gate }, None);
+                    self.play_style(track_index, track, at, StyleNote { key: source.key(), velocity, gate }, None);
                 }
                 return;
             }
@@ -1412,7 +1502,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
     /// voices enough, with the least motion and ties going up (measured on a major triad, a minor 7th and a dominant
     /// 7th: G B E G written for C maj7 plays G C E G, A C F A and F B D F). Other voices go one by one through
     /// `play_style`.
-    fn play_style_group(&mut self, track: &Track, notes: &[StyleNote], frame: u32, tick: f64) {
+    fn play_style_group(&mut self, track_index: usize, track: &Track, notes: &[StyleNote], frame: u32, tick: f64) {
         let state = &*self.state;
         if !state.track_plays(track) || state.settings.key_mode == KeyMode::Direct || !state.chord_plays(track) {
             return;
@@ -1432,7 +1522,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             // Root fixed with table 0 (bypass) leaves the note as written (measured); the other tables voice it with
             // the group.
             if !(rule.transpose == 1 && rule.table != 0 && voices.push(*note)) {
-                self.play_style(track, at, *note, None);
+                self.play_style(track_index, track, at, *note, None);
             }
         }
         if voices.is_empty() {
@@ -1477,34 +1567,50 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
                 let degree = (i32::from(voice.key) - root as i32).rem_euclid(12);
                 by = style_change(Kind::RootFixed, 2, 2, kind, degree).unwrap_or(by);
             }
-            self.play_style(track, at, *voice, Some(i32::from(voice.key) + by));
+            self.play_style(track_index, track, at, *voice, Some(i32::from(voice.key) + by));
         }
     }
 
-    /// Style tracks: the note's key is a source pitch written for the style's root and type; move it to the held chord.
-    /// Root-transposed voices move with the root and map chord tones (an approximation, plan R25); root-fixed voices
-    /// arrive with their key chosen by `play_style_group`.
-    fn play_style(&mut self, track: &Track, at: Moment, note: StyleNote, voiced: Option<i32>) {
+    /// Computes the output MIDI key for a style-track source note under the current chord, or `None` if muted.
+    fn style_note_pitch(&self, track: &Track, source_key: u8, voiced: Option<i32>) -> Option<u8> {
         let state = &*self.state;
-        let rule = style_rule(track, note.key);
-        let written = i32::from(note.key);
+        let rule = style_rule(track, source_key);
+        let written = i32::from(source_key);
         if rule.transpose == 2 && !(48..=95).contains(&written) {
-            return;
+            return None;
         }
+        let kind = if state.chord.kind == NO_CHORD { BASS_ALONE } else { state.chord.kind };
+        let root = if rule.bass { state.chord.bass } else { state.chord.root };
         let style_root = i32::from(track.style_root);
         let mut key = if rule.transpose == 1 {
-            voiced.filter(|&key| key >= 0).unwrap_or(written)
+            if let Some(key) = voiced.filter(|&k| k >= 0) {
+                key
+            } else if rule.table == 0 {
+                written
+            } else {
+                // Single-voice root-fixed fallback (used on mid-note chord retrigger).
+                let shape = u32::from(CHORD_SHAPES[kind]);
+                let mut tones = (shape << root | shape << root >> 12) & 0xFFF;
+                if tones.count_ones() >= 4 {
+                    tones &= !(1 << root);
+                }
+                let is_tone = |k: i32| tones >> k.rem_euclid(12) & 1 != 0;
+                let down = (0..12).find(|by| is_tone(written - by)).unwrap_or(12);
+                let up = (0..12).find(|by| is_tone(written + by)).unwrap_or(12);
+                let mut by = if up <= down { up } else { -down };
+                if rule.table == 2 && track.style_type == 2 && root == usize::from(track.style_root) {
+                    let degree = (written - style_root).rem_euclid(12);
+                    by = style_change(Kind::RootFixed, 2, 2, kind, degree).unwrap_or(by);
+                }
+                written + by
+            }
+        } else if rule.transpose == 2 {
+            guitar_pitch(written, root, kind)
         } else {
-            let kind = if state.chord.kind == NO_CHORD { BASS_ALONE } else { state.chord.kind };
-            let root = if rule.bass { state.chord.bass } else { state.chord.root };
             let degree = (written - style_root).rem_euclid(12);
             // Root-transposed notes follow the measured tables where there is a measured cell. Otherwise the tones of
             // the source chord move to the matching tones of the held chord.
-            let measured = if rule.transpose == 0 {
-                style_change(Kind::RootTransposed, rule.table, track.style_type, kind, degree)
-            } else {
-                None
-            };
+            let measured = style_change(Kind::RootTransposed, rule.table, track.style_type, kind, degree);
             let change = measured.unwrap_or_else(|| {
                 let from =
                     CHORD_SHAPES[if usize::from(track.style_type) < NO_CHORD { track.style_type.into() } else { 2 }];
@@ -1520,7 +1626,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         let (low, high) = (i32::from(rule.low & 0x7F), i32::from(rule.high & 0x7F));
         if low <= high && !(low..=high).contains(&key) {
             if (rule.low | rule.high) & 0x80 != 0 {
-                return;
+                return None;
             }
             while key < low {
                 key += 12;
@@ -1532,11 +1638,74 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
         if !(rule.transpose == 1 && rule.table == 0) {
             key += state.octave_step + 12 * state.settings.output_octave;
         }
+        Some(fold(key))
+    }
+
+    /// Style tracks: the note's key is a source pitch written for the style's root and type; move it to the held chord.
+    /// Root-transposed voices follow measured tables and chord-tone rules; guitar voices (`T 2`) use the measured
+    /// guitar chord voicing; root-fixed voices arrive with their key chosen by `play_style_group`.
+    fn play_style(&mut self, track_index: usize, track: &Track, at: Moment, note: StyleNote, voiced: Option<i32>) {
+        let Some(key) = self.style_note_pitch(track, note.key, voiced) else {
+            return;
+        };
+        let rule = style_rule(track, note.key);
         let mut velocity = note.velocity;
-        if state.settings.velocity_mode == VelocityMode::Thru {
-            velocity = state.ordered_keys().first().map_or(velocity, |k| k.velocity);
+        if self.state.settings.velocity_mode == VelocityMode::Thru {
+            velocity = self.state.ordered_keys().first().map_or(velocity, |k| k.velocity);
         }
-        self.send_note(track, at, fold(key), velocity, note.gate);
+        self.send_note_with_style(
+            track,
+            at,
+            key,
+            velocity,
+            note.gate,
+            Some((track_index as u8, note.key, rule.retrigger)),
+        );
+    }
+
+    /// On a chord change while style notes sound: stop notes whose `retrigger` is 0 or whose track chord filter no
+    /// longer matches, and re-pitch/retrigger notes whose target pitch changed for their remaining gate (KD2,
+    /// measured on retrigger 1, 2 and 4: unchanged pitches continue uninterrupted, changed pitches end and retrigger).
+    fn retrigger_style_notes(&mut self, frame: u32) {
+        if !self.state.running || !self.state.audible || self.state.held.is_empty() {
+            return;
+        }
+        let Some(phrase) = self.phrase() else {
+            return;
+        };
+        let mut indices = FixedVec::<usize, MAX_SOUNDING>::default();
+        for i in 0..self.state.sounding_end {
+            if let Some(s) = self.state.sounding[i] {
+                if s.style.is_some() && !s.pass_through && s.off_tick >= 0.0 {
+                    indices.push(i);
+                }
+            }
+        }
+        for &i in indices.iter() {
+            let Some(s) = self.state.sounding[i] else {
+                continue;
+            };
+            let Some(origin) = s.style else {
+                continue;
+            };
+            let Some(track) = phrase.tracks().get(usize::from(origin.track)) else {
+                continue;
+            };
+            if origin.retrigger == 0 || !self.state.chord_plays(track) {
+                self.note_off(frame, i);
+                continue;
+            }
+            let target = self.style_note_pitch(track, origin.source_key, None);
+            if target == Some(s.key) {
+                continue;
+            }
+            let (channel, off_tick) = (s.channel, s.off_tick);
+            self.note_off(frame, i);
+            if let Some(new_key) = target {
+                let at = Moment { frame, tick: self.state.tick_at(frame), channel };
+                self.note_on_with_style(at, new_key, origin.velocity, off_tick, None, Some(origin));
+            }
+        }
     }
 
     /// The most events a moment can need: an on and its off for each note of each event.
@@ -1676,7 +1845,13 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
             for (_, note) in group {
                 notes.push(*note);
             }
-            self.play_style_group(&phrase.tracks()[usize::from(group[0].0)], &notes, frame, clock_tick);
+            self.play_style_group(
+                usize::from(group[0].0),
+                &phrase.tracks()[usize::from(group[0].0)],
+                &notes,
+                frame,
+                clock_tick,
+            );
         }
     }
 

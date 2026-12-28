@@ -1489,3 +1489,122 @@ fn a_slot_change_undone_before_the_bar_does_not_happen() {
     let r = Render { phrase: &a, other: Some(&b), settings: s, changes, block: 50 };
     assert_eq!(on_keys(&r.run(&[on(0, 60)], 960)), [60; 8]);
 }
+
+#[test]
+fn guitar_style_rule_voices_chords_in_guitar_register() {
+    // Measured on the reference across all 12 roots and 9 chord types (5-string strum keys 60, 65, 67, 69, 71).
+    let ph = phrase(
+        "track\n  select style\n  style 0 0\n  rule low 2 1 0 3 0 127 1\n  rule mid 2 1 0 3 0 127 1\n  \
+         rule high 2 1 0 3 0 127 1\n  note 0 k60 v100 g60\n  note 10 k65 v100 g60\n  note 20 k67 v100 g60\n  \
+         note 30 k69 v100 g60\n  note 40 k71 v100 g60\n  note 50 k99 v100 g60\nend\n",
+        480,
+    );
+    let play = |chord: &[u8]| {
+        let keys: Vec<_> = chord.iter().map(|&k| on(0, k)).collect();
+        played(&ph, defaults(), &keys, 100)
+    };
+    // Key 99 is outside 48..=95 and muted; the 5 guitar strings land on the measured barre-chord shapes.
+    assert_eq!(play(&[60, 64, 67]), [48, 55, 60, 64, 67]); // C maj (A-shape)
+    assert_eq!(play(&[62, 66, 69]), [50, 57, 62, 66, 69]); // D maj (A-shape)
+    assert_eq!(play(&[63, 67, 70]), [51, 55, 63, 67, 70]); // Eb maj
+    assert_eq!(play(&[64, 68, 71]), [40, 52, 59, 64, 68]); // E maj (E-shape)
+    assert_eq!(play(&[65, 69, 72]), [41, 53, 60, 65, 69]); // F maj (E-shape)
+    assert_eq!(play(&[67, 71, 74]), [43, 55, 59, 62, 67]); // G maj (G-shape)
+    assert_eq!(play(&[69, 73, 76]), [45, 57, 61, 64, 69]); // A maj (G-shape)
+                                                           // Chord types on C:
+    assert_eq!(play(&[60, 64, 67, 71]), [48, 55, 59, 64, 67]); // C maj7
+    assert_eq!(play(&[60, 64, 68]), [48, 56, 60, 64, 68]); // C aug
+    assert_eq!(play(&[60, 63, 67]), [48, 55, 60, 63, 67]); // C m
+    assert_eq!(play(&[60, 63, 67, 70]), [48, 55, 60, 63, 70]); // C m7
+    assert_eq!(play(&[60, 63, 66]), [48, 54, 60, 63, 66]); // C dim
+    assert_eq!(play(&[60, 64, 67, 70]), [48, 55, 58, 64, 67]); // C 7
+    assert_eq!(play(&[60, 65, 67]), [48, 55, 60, 65, 67]); // C sus4
+}
+
+#[test]
+fn style_notes_stop_or_retrigger_on_mid_note_chord_change() {
+    // Measured (KD2): changing the chord mid-note stops retrigger=0 notes and re-pitches/retriggers retrigger>=1 notes
+    // for their remaining gate, while leaving notes whose target pitch did not change uninterrupted.
+    let make = |retrig: u8| {
+        phrase(
+            &format!(
+                "track\n  select style\n  style 0 2\n  rule low 0 1 0 6 0 127 {retrig}\n  \
+                 rule mid 0 1 0 6 0 127 {retrig}\n  rule high 0 1 0 6 0 127 {retrig}\n  \
+                 note 0 k60 v100 g400\n  note 0 k64 v100 g400\nend\n"
+            ),
+            960,
+        )
+    };
+    // Hold C major (60, 64, 67) at tick 0, change to C minor (60, 63, 67) at tick 200 while keeping 60 and 67 down.
+    let change = [on(0, 60), on(0, 64), on(0, 67), off(200, 64), on(200, 63)];
+    // retrigger=1: C (60) stays uninterrupted until tick 400; E (64) stops at tick 200 and retriggers as Eb (63) until
+    // tick 400.
+    let ev1 =
+        Render { phrase: &make(1), other: None, settings: defaults(), changes: vec![], block: 64 }.run(&change, 500);
+    let ons1: Vec<(i64, u8)> = ev1
+        .iter()
+        .filter_map(|e| match e.kind {
+            OutputKind::NoteOn { key, .. } => Some((e.frame / TICK, key)),
+            _ => None,
+        })
+        .collect();
+    let offs1: Vec<(i64, u8)> = ev1
+        .iter()
+        .filter_map(|e| match e.kind {
+            OutputKind::NoteOff { key, .. } => Some((e.frame / TICK, key)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ons1, [(0, 60), (0, 64), (200, 63)]);
+    assert_eq!(offs1, [(200, 64), (400, 60), (400, 63)]);
+
+    // retrigger=0: both sounding style notes stop at tick 200 with no retrigger.
+    let ev0 =
+        Render { phrase: &make(0), other: None, settings: defaults(), changes: vec![], block: 64 }.run(&change, 500);
+    let ons0: Vec<(i64, u8)> = ev0
+        .iter()
+        .filter_map(|e| match e.kind {
+            OutputKind::NoteOn { key, .. } => Some((e.frame / TICK, key)),
+            _ => None,
+        })
+        .collect();
+    let offs0: Vec<(i64, u8)> = ev0
+        .iter()
+        .filter_map(|e| match e.kind {
+            OutputKind::NoteOff { key, .. } => Some((e.frame / TICK, key)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ons0, [(0, 60), (0, 64)]);
+    assert_eq!(offs0, [(200, 60), (200, 64)]);
+}
+
+#[test]
+fn root_transposed_style_notes_follow_tables_3_4_7_8_10_and_dom7_sources() {
+    let run_table = |table: u8, src_type: u8, src_key: u8, chord: &[u8]| {
+        let ph = phrase(
+            &format!(
+                "track\n  select style\n  style 0 {src_type}\n  rule low 0 {table} 0 6 0 127 1\n  \
+                 rule mid 0 {table} 0 6 0 127 1\n  rule high 0 {table} 0 6 0 127 1\n  note 0 k{src_key} v100 g60\nend\n"
+            ),
+            480,
+        );
+        let keys: Vec<_> = chord.iter().map(|&k| on(0, k)).collect();
+        played(&ph, defaults(), &keys, 100)[0]
+    };
+    // Table 7 (src m7(9)=13), degree 10 (Bb=70): +1 on C major -> 71, 0 on C m7 -> 70.
+    assert_eq!(run_table(7, 13, 70, &[60, 64, 67]), 71);
+    assert_eq!(run_table(7, 13, 70, &[60, 63, 67, 70]), 70);
+    // Table 8 (src minor=8), degree 3 (Eb=63): +1 on C major -> 64, 0 on C minor -> 63.
+    assert_eq!(run_table(8, 8, 63, &[60, 64, 67]), 64);
+    assert_eq!(run_table(8, 8, 63, &[60, 63, 67]), 63);
+    // Table 10 (src maj7=2), degree 4 (E=64): -2 on C minor -> 62.
+    assert_eq!(run_table(10, 2, 64, &[60, 63, 67]), 62);
+    // Table 1 (src dom7=19), degree 10 (Bb=70): +2 on C major -> 72, +1 on C maj7 -> 71, 0 on C 7 -> 70.
+    assert_eq!(run_table(1, 19, 70, &[60, 64, 67]), 72);
+    assert_eq!(run_table(1, 19, 70, &[60, 64, 67, 71]), 71);
+    assert_eq!(run_table(1, 19, 70, &[60, 64, 67, 70]), 70);
+    // Table 3 (src maj7=2), degree 4 (E=64): -1 on C minor -> 63, 0 on C major -> 64.
+    assert_eq!(run_table(3, 2, 64, &[60, 63, 67]), 63);
+    assert_eq!(run_table(3, 2, 64, &[60, 64, 67]), 64);
+}
