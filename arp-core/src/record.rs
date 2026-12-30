@@ -95,12 +95,20 @@ impl Recorder {
     }
 
     pub fn key_on(&mut self, tick: f64, key: u8, velocity: u8) {
+        if !tick.is_finite() {
+            return;
+        }
         if self.stage == Stage::Armed {
             self.stage = Stage::Capturing;
             self.origin = tick;
         }
         let at = tick - self.origin;
-        if self.stage != Stage::Capturing || key > 127 || at >= f64::from(self.length) || self.notes.is_full() {
+        if self.stage != Stage::Capturing
+            || key > 127
+            || at < 0.0
+            || at >= f64::from(self.length)
+            || self.notes.is_full()
+        {
             return;
         }
         self.key_off(tick, key);
@@ -109,7 +117,7 @@ impl Recorder {
     }
 
     pub fn key_off(&mut self, tick: f64, key: u8) {
-        if self.stage != Stage::Capturing {
+        if self.stage != Stage::Capturing || !tick.is_finite() {
             return;
         }
         let Some(open) = self.open.get_mut(usize::from(key)).and_then(Option::take) else {
@@ -122,10 +130,10 @@ impl Recorder {
 
     /// Advances the clock; true when the recording just finished. Keys still held then last to its end.
     pub fn advance(&mut self, tick: f64) -> bool {
-        let end = self.origin + f64::from(self.length);
-        if self.stage != Stage::Capturing || tick - self.origin < f64::from(self.length) {
+        if self.stage != Stage::Capturing || !tick.is_finite() || tick - self.origin < f64::from(self.length) {
             return false;
         }
+        let end = self.origin + f64::from(self.length);
         for key in 0..128 {
             self.key_off(end, key);
         }

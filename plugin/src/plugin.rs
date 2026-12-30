@@ -218,7 +218,7 @@ unsafe extern "C" fn destroy(plugin: *const clap_plugin) {
 }
 
 unsafe extern "C" fn activate(plugin: *const clap_plugin, rate: f64, _: u32, _: u32) -> bool {
-    if !(rate > 0.0 && rate.is_finite()) {
+    if !(rate.is_finite() && (1.0..=1e7).contains(&rate)) {
         return false;
     }
     // SAFETY: the plugin does not process yet.

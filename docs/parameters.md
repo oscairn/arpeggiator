@@ -9,12 +9,12 @@ A parameter's id is its index plus one and never moves: host automation and save
 - Every parameter is automatable and stepped: the plugin sets `CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_IS_STEPPED` on every parameter, and `CLAP_PARAM_IS_ENUM` on the ones with value labels. A stepped parameter takes whole numbers.
 - The CLAP `module` string is one of `Arpeggio`, `Timing`, `Limits`, `Accent and SFX`, `Phrases` or `Record` (the `module` column). There is no layout file in this repository; the module is the only grouping the host sees.
 - Inside the plugin a parameter is one atomic integer, set through `Values::set`, which rounds and clamps to the range, so a value outside the table cannot reach the engine. The initial value of every parameter is its default below.
-- The saved state is `oscairn-arpeggiator 1`, a text header, one `param <id> <value>` line per parameter, then each slot's phrase text (`Plugin::save`, `Plugin::load`). A state with any other header fails to load. The parameters a state does not mention keep their defaults.
+- The saved state is `oscairn-arpeggiator 1`, a text header, one `param <id> <value>` line per parameter, an optional `model <id> <sha256>` reference, then each slot's optional `asset` reference and phrase text (`Plugin::save`, `Plugin::load`). A state with any other header fails to load. The parameters a state does not mention keep their defaults.
 - Value text: `value_to_text` uses the labels in the table for the choice parameters, `Off` for Accent Threshold at 0, `1`..`8` for Slot, note names (`C-2`..`G8`) for Note Low and Note High, and `%d%%` for Velocity Rate, Gate Rate, Quantize Strength and the slot offsets. `text_to_value` parses a number and subtracts one for Slot.
 
 ## The table
 
-"Model default" says whether a model sets the parameter's default. This repository has no model, preset or voicing data and no model selection: `Plugin` initializes every parameter to the default below and nothing replaces it. See [models.md](models.md).
+"Model default" says whether a model sets the parameter's default. Arpeggiator model items supply style-track transposition tables and guitar voicings, not parameter defaults: `Plugin` initializes every parameter to the default below and nothing replaces it. See [models.md](models.md).
 
 | Id | Name | Module | Min | Max | Default | Stepped | Unit / value labels | Model default | What it does |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

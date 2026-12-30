@@ -42,3 +42,25 @@ fn recorded_phrase_converts_like_the_import_modes() {
     assert!(relative.contains("note 0 r64"));
     Phrase::parse(relative.as_bytes()).unwrap();
 }
+
+#[test]
+fn non_finite_and_backward_ticks_do_not_poison_or_finish_recording() {
+    let mut r = Recorder::default();
+    r.arm(1920);
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        r.key_on(bad, 60, 100);
+        r.key_off(bad, 60);
+        assert!(!r.advance(bad));
+    }
+    assert!(r.notes().is_empty());
+    assert!(!r.done());
+
+    r.key_on(1000.0, 60, 100);
+    r.key_on(500.0, 64, 90); // backward tick ignored
+    r.key_off(f64::NAN, 60);
+    assert!(!r.advance(f64::NAN));
+    assert!(!r.done());
+    assert!(r.advance(2920.0));
+    assert!(r.done());
+    assert_eq!(r.notes(), [note(0, 1920, 60, 100)]);
+}
