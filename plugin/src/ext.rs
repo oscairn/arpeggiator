@@ -63,7 +63,7 @@ unsafe extern "C" fn note_port_count(_: *const clap_plugin, _: bool) -> u32 {
 }
 
 unsafe extern "C" fn note_port(_: *const clap_plugin, index: u32, input: bool, info: *mut clap_note_port_info) -> bool {
-    if index != 0 {
+    if index != 0 || info.is_null() {
         return false;
     }
     let mut port = clap_note_port_info {
@@ -92,6 +92,9 @@ unsafe extern "C" fn param_count(_: *const clap_plugin) -> u32 {
 }
 
 unsafe extern "C" fn param_info(_: *const clap_plugin, index: u32, info: *mut clap_param_info) -> bool {
+    if info.is_null() {
+        return false;
+    }
     let Some(param) = PARAMS.get(index as usize) else { return false };
     let named = if param.is_enum() { CLAP_PARAM_IS_ENUM } else { 0 };
     let mut out = clap_param_info {
@@ -112,7 +115,7 @@ unsafe extern "C" fn param_info(_: *const clap_plugin, index: u32, info: *mut cl
 }
 
 unsafe extern "C" fn param_value(plugin: *const clap_plugin, id: u32, value: *mut f64) -> bool {
-    let known = index_of(id).is_some();
+    let known = !plugin.is_null() && !value.is_null() && index_of(id).is_some();
     if known {
         // SAFETY: a live plugin and a valid pointer to write to.
         unsafe { value.write(Plugin::of(plugin).values.get(id).into()) };
@@ -131,7 +134,7 @@ unsafe extern "C" fn value_to_text(_: *const clap_plugin, id: u32, value: f64, o
 }
 
 unsafe extern "C" fn text_to_value(_: *const clap_plugin, id: u32, text: *const c_char, value: *mut f64) -> bool {
-    let Some(index) = index_of(id).filter(|_| !text.is_null()) else { return false };
+    let Some(index) = index_of(id).filter(|_| !text.is_null() && !value.is_null()) else { return false };
     // SAFETY: a NUL-terminated text.
     let text = unsafe { CStr::from_ptr(text) }.to_string_lossy();
     let parsed = PARAMS[index].text_to_value(&text);

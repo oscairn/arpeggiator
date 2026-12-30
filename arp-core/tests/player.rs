@@ -1667,3 +1667,53 @@ fn custom_model_overrides_style_tables_and_guitar_voicing() {
     // Custom on C major: k48 -> bass(36) + override[0](2) = 38; k80 > key_high(72) -> muted!
     assert_eq!(run_with_model(&guitar_ph, Some(Box::new(custom)), &[60, 64, 67]), vec![38]);
 }
+
+#[test]
+fn out_of_range_slot_and_extreme_clock_values_do_not_panic_or_poison() {
+    let ph = phrase(&steps_gate("index", &["p0"], 4, 60), 480);
+    let mut p = Player::new();
+    // Out-of-range slot returns the phrase unchanged without panicking.
+    assert!(p.set_phrase(arp_core::player::SLOTS, Some(&ph)).is_some());
+    assert!(p.set_phrase(99, Some(&ph)).is_some());
+
+    // Invalid and extreme finite sample rates fall back cleanly to 48 kHz without NaN/Inf poisoning.
+    let run_rate = |sample_rate: f64| {
+        let mut p = player(&ph, Settings { sync_quantize: 120, ..defaults() });
+        let mut c = Strict::default();
+        let clock = Clock { sample_rate, beats: Some(0.0), ..Clock::default() };
+        for block in 0..40 {
+            c.block = block;
+            let mut b = p.begin(&clock, 256, &mut c);
+            if block == 0 {
+                b.key_on(0, 0, 60, 100, -1);
+            } else if block == 30 {
+                b.key_off(0, 0, 60, -1);
+            }
+            b.end();
+        }
+        c.assert_paired();
+        c.events
+    };
+    let expected = run_rate(48000.0);
+    assert!(!expected.is_empty());
+    for bad_rate in [0.0, -48000.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e-308, 1e308] {
+        assert_eq!(run_rate(bad_rate), expected, "sample_rate={bad_rate}");
+    }
+
+    // Huge finite host beats with Sync Quantize does not stall start_at at infinity.
+    let mut p = player(&ph, Settings { sync_quantize: 120, ..defaults() });
+    let mut c = Strict::default();
+    let clock = Clock { sample_rate: 48000.0, beats: Some(1e308), ..Clock::default() };
+    for block in 0..40 {
+        c.block = block;
+        let mut b = p.begin(&clock, 256, &mut c);
+        if block == 0 {
+            b.key_on(0, 0, 60, 100, -1);
+        } else if block == 30 {
+            b.key_off(0, 0, 60, -1);
+        }
+        b.end();
+    }
+    assert!(c.ons(0..40) > 0);
+    c.assert_paired();
+}

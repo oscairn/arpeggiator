@@ -171,11 +171,11 @@ impl Param {
         }
     }
 
-    /// The number a text starts with, as `strtod` reads decimal ones.
+    /// The finite number a text starts with, as `strtod` reads decimal ones.
     pub fn text_to_value(&self, text: &str) -> Option<f64> {
         let text = text.trim_start();
         let ends = text.char_indices().map(|(at, c)| at + c.len_utf8()).rev();
-        let value: f64 = ends.into_iter().find_map(|end| text[..end].parse().ok())?;
+        let value: f64 = ends.into_iter().find_map(|end| text[..end].parse::<f64>().ok().filter(|v| v.is_finite()))?;
         Some(if matches!(self.text, Text::Slot) { value - 1.0 } else { value })
     }
 }

@@ -878,14 +878,17 @@ impl<P: Deref<Target = Phrase>> Player<P> {
         self.model.as_deref()
     }
 
-    /// Puts a phrase in a slot (0..7) and returns the one it replaces. A running pass keeps its position: resetting it
-    /// would replay the elapsed events at once.
+    /// Puts a phrase in a slot (0..7) and returns the one it replaces. Out-of-range slots return `phrase` unchanged.
+    /// A running pass keeps its position: resetting it would replay the elapsed events at once.
     pub fn set_phrase(&mut self, slot: usize, phrase: Option<P>) -> Option<P> {
+        let Some(target) = self.slots.get_mut(slot) else {
+            return phrase;
+        };
         if slot == self.state.settings.slot {
             self.state.schedule_dirty = true;
             self.state.walks = [None; MAX_TRACKS];
         }
-        core::mem::replace(&mut self.slots[slot], phrase)
+        core::mem::replace(target, phrase)
     }
 
     pub fn set_settings(&mut self, settings: Settings) {
@@ -929,7 +932,7 @@ impl<P: Deref<Target = Phrase>> Player<P> {
         state.emitted = 0;
         state.last_frame = 0;
         state.overflow = false;
-        let valid_rate = clock.sample_rate > 0.0 && clock.sample_rate.is_finite();
+        let valid_rate = clock.sample_rate.is_finite() && (1.0..=1e7).contains(&clock.sample_rate);
         let rate = if valid_rate { clock.sample_rate } else { 48000.0 };
         state.beats_per_frame = clean_tempo(clock.tempo) / 60.0 / rate;
         state.ticks_per_frame = state.beats_per_frame * ppq * 12.0 / f64::from(UNIT_TWELFTHS[state.settings.unit]);
@@ -1150,7 +1153,7 @@ impl<'a, P: Deref<Target = Phrase>, S: Sink> Block<'a, P, S> {
                 let grid = grid * ppq * 12.0 / f64::from(UNIT_TWELFTHS[state.settings.unit]);
                 ceil(now / grid - 1e-9) * grid - now
             };
-            if wait > 1e-6 {
+            if wait.is_finite() && wait > 1e-6 {
                 state.start_at = Some(now + wait);
             }
         }

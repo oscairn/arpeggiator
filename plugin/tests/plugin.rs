@@ -114,6 +114,9 @@ fn value_texts() {
     }
     assert_eq!(p.text_value(28, "3"), Some(2.0)); // slots count from 1
     assert_eq!((p.text_value(11, "Off"), p.text_value(11, "")), (None, None));
+    for non_finite in ["NaN", "nan", "inf", "-inf", "Infinity", "info", "nanoseconds"] {
+        assert_eq!(p.text_value(11, non_finite), None, "{non_finite:?}");
+    }
     assert_eq!(p.text_value(50, "1"), None);
     // A buffer too short cuts the text.
     let mut short = [b'x' as _; 4];
@@ -648,4 +651,24 @@ fn model_item_choice_overrides_style_and_guitar_and_round_trips_state() {
     assert_eq!(reset_maj, vec![64, 48]);
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn activate_rejects_invalid_sample_rates_and_null_extension_pointers_are_safe() {
+    let p = new();
+    p.stop();
+    let activate = unsafe { (*p.plugin).activate.unwrap() };
+    for bad_rate in [0.0, -48000.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e-308, 1e308] {
+        assert!(!unsafe { activate(p.plugin, bad_rate, 1, 4096) }, "rate={bad_rate}");
+    }
+    p.start(48000.0);
+
+    let notes: &clap_plugin_note_ports = p.extension(CLAP_EXT_NOTE_PORTS).unwrap();
+    unsafe {
+        assert!(!notes.get.unwrap()(p.plugin, 0, true, ptr::null_mut()));
+        assert!(!p.params.get_info.unwrap()(p.plugin, 0, ptr::null_mut()));
+        assert!(!p.params.get_value.unwrap()(p.plugin, 1, ptr::null_mut()));
+        assert!(!p.params.get_value.unwrap()(ptr::null(), 1, &mut 0.0));
+        assert!(!p.params.text_to_value.unwrap()(p.plugin, 1, c"1".as_ptr(), ptr::null_mut()));
+    }
 }
