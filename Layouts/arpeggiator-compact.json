@@ -1,0 +1,734 @@
+{
+  "format": "oscairn.layout",
+  "version": 2,
+  "screen": {
+    "mode": "compact",
+    "min": {
+      "width": 400,
+      "height": 240
+    },
+    "grid": {
+      "columns": 12,
+      "rows": 7
+    }
+  },
+  "pages": [
+    {
+      "id": "arpeggio",
+      "title": "Arpeggio",
+      "elements": [
+        {
+          "element": "switch",
+          "label": "Switch",
+          "parameter": {
+            "id": 1
+          },
+          "place": {
+            "x": 0,
+            "y": 0,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Hold",
+          "parameter": {
+            "id": 2
+          },
+          "place": {
+            "x": 3,
+            "y": 0,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Key Mode",
+          "parameter": {
+            "id": 3
+          },
+          "place": {
+            "x": 6,
+            "y": 0,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "item-picker",
+          "id": "model",
+          "type": "org.oscairn.arpeggiator.model",
+          "label": "Model",
+          "none": "Oscairn",
+          "maxVersion": 1,
+          "place": {
+            "x": 9,
+            "y": 0,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "knob",
+          "label": "Velocity Rate",
+          "parameter": {
+            "id": 12
+          },
+          "place": {
+            "x": 0,
+            "y": 1,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "knob",
+          "label": "Gate Rate",
+          "parameter": {
+            "id": 13
+          },
+          "place": {
+            "x": 3,
+            "y": 1,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "stepper",
+          "label": "Octave Range",
+          "parameter": {
+            "id": 14
+          },
+          "place": {
+            "x": 6,
+            "y": 1,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "stepper",
+          "label": "Output Octave",
+          "parameter": {
+            "id": 15
+          },
+          "place": {
+            "x": 9,
+            "y": 1,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Velocity Mode",
+          "parameter": {
+            "id": 4
+          },
+          "place": {
+            "x": 0,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Trigger",
+          "parameter": {
+            "id": 5
+          },
+          "place": {
+            "x": 3,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Chord Source",
+          "parameter": {
+            "id": 48
+          },
+          "place": {
+            "x": 6,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "switch",
+          "label": "Loop",
+          "parameter": {
+            "id": 6
+          },
+          "place": {
+            "x": 9,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "switch",
+          "label": "Play Only",
+          "parameter": {
+            "id": 7
+          },
+          "place": {
+            "x": 0,
+            "y": 3,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "switch",
+          "label": "Fixed SD/BD",
+          "parameter": {
+            "id": 26
+          },
+          "place": {
+            "x": 4,
+            "y": 3,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "switch",
+          "label": "Performance Arp Switch",
+          "parameter": {
+            "id": 49
+          },
+          "place": {
+            "x": 8,
+            "y": 3,
+            "w": 4,
+            "h": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "timing",
+      "title": "Timing",
+      "elements": [
+        {
+          "element": "list",
+          "label": "Unit Multiply",
+          "parameter": {
+            "id": 8
+          },
+          "place": {
+            "x": 0,
+            "y": 0,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Quantize Value",
+          "parameter": {
+            "id": 9
+          },
+          "place": {
+            "x": 4,
+            "y": 0,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Sync Quantize",
+          "parameter": {
+            "id": 27
+          },
+          "place": {
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "knob",
+          "label": "Quantize Strength",
+          "parameter": {
+            "id": 10
+          },
+          "place": {
+            "x": 0,
+            "y": 1,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "knob",
+          "label": "Swing",
+          "parameter": {
+            "id": 11
+          },
+          "place": {
+            "x": 4,
+            "y": 1,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Change Timing",
+          "parameter": {
+            "id": 20
+          },
+          "place": {
+            "x": 8,
+            "y": 1,
+            "w": 4,
+            "h": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Limits",
+      "elements": [
+        {
+          "element": "range",
+          "label": "Note Range",
+          "parameter": {
+            "id": 16
+          },
+          "high": {
+            "id": 17
+          },
+          "place": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 1
+          }
+        },
+        {
+          "element": "keyboard",
+          "label": "Keyboard",
+          "place": {
+            "x": 0,
+            "y": 1,
+            "w": 12,
+            "h": 2
+          }
+        },
+        {
+          "element": "range",
+          "label": "Velocity Range",
+          "parameter": {
+            "id": 18
+          },
+          "high": {
+            "id": 19
+          },
+          "place": {
+            "x": 0,
+            "y": 3,
+            "w": 12,
+            "h": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "phrases",
+      "title": "Phrases",
+      "elements": [
+        {
+          "element": "stepper",
+          "label": "Slot",
+          "parameter": {
+            "id": 28
+          },
+          "place": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 1
+          }
+        },
+        {
+          "element": "label",
+          "text": "Velocity Offsets",
+          "place": {
+            "x": 0,
+            "y": 1,
+            "w": 12,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 1",
+          "parameter": {
+            "id": 29
+          },
+          "place": {
+            "x": 0,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 2",
+          "parameter": {
+            "id": 30
+          },
+          "place": {
+            "x": 3,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 3",
+          "parameter": {
+            "id": 31
+          },
+          "place": {
+            "x": 6,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 4",
+          "parameter": {
+            "id": 32
+          },
+          "place": {
+            "x": 9,
+            "y": 2,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 5",
+          "parameter": {
+            "id": 33
+          },
+          "place": {
+            "x": 0,
+            "y": 3,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 6",
+          "parameter": {
+            "id": 34
+          },
+          "place": {
+            "x": 3,
+            "y": 3,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 7",
+          "parameter": {
+            "id": 35
+          },
+          "place": {
+            "x": 6,
+            "y": 3,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 8",
+          "parameter": {
+            "id": 36
+          },
+          "place": {
+            "x": 9,
+            "y": 3,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "label",
+          "text": "Gate Offsets",
+          "place": {
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 1",
+          "parameter": {
+            "id": 37
+          },
+          "place": {
+            "x": 0,
+            "y": 5,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 2",
+          "parameter": {
+            "id": 38
+          },
+          "place": {
+            "x": 3,
+            "y": 5,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 3",
+          "parameter": {
+            "id": 39
+          },
+          "place": {
+            "x": 6,
+            "y": 5,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 4",
+          "parameter": {
+            "id": 40
+          },
+          "place": {
+            "x": 9,
+            "y": 5,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 5",
+          "parameter": {
+            "id": 41
+          },
+          "place": {
+            "x": 0,
+            "y": 6,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 6",
+          "parameter": {
+            "id": 42
+          },
+          "place": {
+            "x": 3,
+            "y": 6,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 7",
+          "parameter": {
+            "id": 43
+          },
+          "place": {
+            "x": 6,
+            "y": 6,
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "element": "slider",
+          "label": "Slot 8",
+          "parameter": {
+            "id": 44
+          },
+          "place": {
+            "x": 9,
+            "y": 6,
+            "w": 3,
+            "h": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "accent-sfx",
+      "title": "Accent & SFX",
+      "elements": [
+        {
+          "element": "label",
+          "text": "Accent",
+          "place": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 1
+          }
+        },
+        {
+          "element": "knob",
+          "label": "Accent Threshold",
+          "parameter": {
+            "id": 21
+          },
+          "place": {
+            "x": 0,
+            "y": 1,
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "element": "switch",
+          "label": "Accent Quantize",
+          "parameter": {
+            "id": 22
+          },
+          "place": {
+            "x": 6,
+            "y": 1,
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "element": "label",
+          "text": "Random SFX",
+          "place": {
+            "x": 0,
+            "y": 2,
+            "w": 12,
+            "h": 1
+          }
+        },
+        {
+          "element": "switch",
+          "label": "Random SFX",
+          "parameter": {
+            "id": 23
+          },
+          "place": {
+            "x": 0,
+            "y": 3,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "knob",
+          "label": "SFX Velocity Offset",
+          "parameter": {
+            "id": 24
+          },
+          "place": {
+            "x": 4,
+            "y": 3,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "switch",
+          "label": "SFX Key Velocity",
+          "parameter": {
+            "id": 25
+          },
+          "place": {
+            "x": 8,
+            "y": 3,
+            "w": 4,
+            "h": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "title": "Record",
+      "elements": [
+        {
+          "element": "switch",
+          "label": "Record",
+          "parameter": {
+            "id": 45
+          },
+          "place": {
+            "x": 0,
+            "y": 0,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "stepper",
+          "label": "Record Bars",
+          "parameter": {
+            "id": 46
+          },
+          "place": {
+            "x": 4,
+            "y": 0,
+            "w": 4,
+            "h": 1
+          }
+        },
+        {
+          "element": "list",
+          "label": "Record Convert",
+          "parameter": {
+            "id": 47
+          },
+          "place": {
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 1
+          }
+        }
+      ]
+    }
+  ]
+}

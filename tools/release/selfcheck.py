@@ -18,9 +18,10 @@ import os
 import re
 import sys
 import unicodedata
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from release_conf import conf, sha256
+from release_conf import REPO, conf, sha256
 
 ID = r'^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$'
 SEMVER = r'^[0-9]+\.[0-9]+\.[0-9]+$'
@@ -32,7 +33,7 @@ OBJECTS = {
           'licenseFiles', 'clap', 'oscairnClap'],
          {'format': ('^oscairn\\.plugin-release$', None), 'version': (None, None),
           'package': (None, None), 'plugins': (None, None), 'builds': (None, None),
-          'source': (None, None), 'dependencies': (None, None),
+          'source': (None, None), 'dependencies': (None, None), 'layouts': (None, None),
           'license': (r'^[A-Za-z0-9.+() -]{1,256}$', None),
           'licenseFiles': (None, None),
           'clap': (SEMVER, None), 'oscairnClap': (r'^[0-9a-f]{7,40}$', None)}),
@@ -60,7 +61,10 @@ ARRAY_BOUNDS = {'plugins': (1, 64), 'builds': (1, 8), 'licenseFiles': (1, 64), '
 # element schema name for array fields
 ARRAY_ITEMS = {'plugins': 'plugins', 'builds': 'builds', 'licenseFiles': 'licenseFiles', 'assets': 'assets'}
 # object fields of the top object, and their schema names
-NESTED = {'package': 'package', 'source': 'source', 'dependencies': 'dependencies'}
+NESTED = {'package': 'package', 'source': 'source', 'dependencies': 'dependencies', 'layouts': 'layouts'}
+OBJECTS['layouts'] = (['file', 'sha256', 'size'],
+                      {'file': (r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$', None),
+                       'sha256': (r'^[0-9a-f]{64}$', None), 'size': (None, None)})
 OBJECTS['dependencies'] = ([], {'assets': (None, None)})
 OBJECTS['assets'] = (['id', 'version'], {'id': (ID, 128), 'version': (r'^[0-9][A-Za-z0-9.+_-]{0,63}$', None)})
 CONSTS = {'': {'format': 'oscairn.plugin-release', 'version': 1}}
@@ -156,6 +160,53 @@ def check_files(dist, manifest, bad):
             bad(f"licenseFiles: {row['file']}: sha256 mismatch")
 
 
+def check_layouts(dist, manifest, bad):
+    """Verify manifest['layouts'] and dist/layouts.zip match Layouts/ of this commit."""
+    root = os.path.join(REPO, 'Layouts')
+    repo = {}
+    if os.path.isdir(root):
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+            for fn in sorted(filenames):
+                if fn.startswith('.'):
+                    continue
+                full = os.path.join(dirpath, fn)
+                if not os.path.isfile(full):
+                    continue
+                rel = os.path.relpath(full, root).replace(os.sep, '/')
+                repo[rel] = open(full, 'rb').read()
+    row = manifest.get('layouts')
+    if not repo:
+        if row is not None:
+            bad('layouts: manifest has layouts, but Layouts/ has no files')
+        return
+    if not isinstance(row, dict):
+        return bad('layouts: Layouts/ exists in the repo, but manifest has no layouts entry')
+    if row.get('file') != 'layouts.zip':
+        bad(f"layouts: file is {row.get('file')!r}, expected 'layouts.zip'")
+    path = os.path.join(dist, row.get('file', ''))
+    if not os.path.isfile(path):
+        return bad(f"layouts: {row.get('file')} not in {dist}")
+    if sha256(path) != row.get('sha256') or os.path.getsize(path) != row.get('size'):
+        bad(f"layouts: {row.get('file')}: sha256 or size mismatch")
+    try:
+        z = zipfile.ZipFile(path)
+    except zipfile.BadZipFile as e:
+        return bad(f"layouts: {row.get('file')} is not a zip archive: {e}")
+    with z:
+        names = z.namelist()
+        if not names:
+            return bad(f"layouts: {row.get('file')} is empty")
+        if len(names) != len(set(names)) or len({n.lower() for n in names}) != len(names):
+            bad('layouts: an entry twice, or two differing only in case')
+        for n in names:
+            if n.startswith('/') or '..' in n.split('/') or '\\' in n or any(seg.startswith('.') for seg in n.split('/')):
+                bad(f'layouts: unsafe entry name {n!r}')
+        data = {n: z.read(n) for n in names}
+        if data != repo:
+            bad('layouts: archive entries do not match Layouts/ of this commit')
+
+
 def dotted(v):
     return tuple(int(x) for x in v.split('.'))
 
@@ -192,6 +243,7 @@ def main():
     problems = []
     check_object('', manifest, 'manifest', problems.append)
     check_files(dist, manifest, problems.append)
+    check_layouts(dist, manifest, problems.append)
     check_claims(manifest, problems.append)
     if problems:
         for p in problems:

@@ -593,7 +593,7 @@ fn model_item_choice_overrides_style_and_guitar_and_round_trips_state() {
     let offers =
         Offers { items: vec![("com.example.custom".into(), sha.clone(), model_path.clone())], ..Offers::default() };
     let p = playing(style_and_guitar, offers.clone());
-    assert_eq!(p.get_item("model"), Some((String::new(), String::new())));
+    assert_eq!(p.get_item("model"), None);
     assert_eq!(p.get_item("other"), None);
 
     // Built-in: C minor k64 -> 63 (-1); C major k64 -> 64, k48 -> 48.
@@ -644,7 +644,7 @@ fn model_item_choice_overrides_style_and_guitar_and_round_trips_state() {
 
     // Resetting to null restores built-in default and omits `model` line in state.
     p.set_item("model", "org.oscairn.arpeggiator.model", None).unwrap();
-    assert_eq!(p.get_item("model"), Some((String::new(), String::new())));
+    assert_eq!(p.get_item("model"), None);
     assert!(!p.save().contains("model "));
     let (reset_min, reset_maj) = play_chords(&p);
     assert_eq!(reset_min[0], 63);
