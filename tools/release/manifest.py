@@ -14,12 +14,49 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from release_conf import REPO, conf, sha256
 from version import clap_version, descriptor, oscairn_clap_commit
 
+EPOCH = (1980, 1, 1, 0, 0, 0)
 PLATFORMS = {'linux-arm64', 'linux-x86_64', 'macos-arm64', 'macos-x86_64', 'windows-x86_64'}
+
+
+def pack_layouts(dist):
+    """Zip Layouts/ deterministically as <dist>/layouts.zip with paths relative to Layouts/."""
+    root = os.path.join(REPO, 'Layouts')
+    if not os.path.isdir(root):
+        return None
+    entries = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+        for name in sorted(filenames):
+            if name.startswith('.'):
+                continue
+            full = os.path.join(dirpath, name)
+            if os.path.islink(full) or not os.path.isfile(full):
+                continue
+            rel = os.path.relpath(full, root).replace(os.sep, '/')
+            entries.append((rel, full))
+    if not entries:
+        return None
+    entries.sort(key=lambda item: item[0])
+    out = os.path.join(dist, 'layouts.zip')
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        for arcname, full in entries:
+            info = zipfile.ZipInfo(arcname, EPOCH)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            with open(full, 'rb') as f:
+                z.writestr(info, f.read())
+    return {
+        'file': 'layouts.zip',
+        'sha256': sha256(out),
+        'size': os.path.getsize(out),
+    }
 
 
 def git(*args):
@@ -95,6 +132,9 @@ def main():
         'clap': clap_version(),
         'oscairnClap': oscairn_clap_commit(),
     }
+    layouts = pack_layouts(dist)
+    if layouts:
+        manifest['layouts'] = layouts
     with open(out, 'w', encoding='utf-8') as f:
         json.dump(manifest, f, indent=2)
         f.write('\n')

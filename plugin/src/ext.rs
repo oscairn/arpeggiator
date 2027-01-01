@@ -340,6 +340,9 @@ unsafe extern "C" fn item_get(
         return false;
     }
     let (id, sha256) = plugin.chosen_model();
+    if id.is_empty() {
+        return false;
+    }
     // SAFETY: the host provides 65-byte buffers for id and sha256 (oscairn.item-choice/draft-1).
     unsafe {
         copy_text(std::slice::from_raw_parts_mut(id_out, 65), &id);
